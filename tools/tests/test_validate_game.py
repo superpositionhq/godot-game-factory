@@ -196,8 +196,19 @@ def task(start, ref, **over):
                 {'name': 'hero_moves', 'kind': 'probe', 'weight': 0, 'needs': ['boots_clean'],
                  'describe': 'The hero still moves.', 'play': 'drive',
                  'measure': {'probe': 'player', 'field': 'moved', 'agg': 'max'}, 'expect': {'op': '>', 'value': 2}}]}]}
+    pad_to_bar(t)
     t.update(over)
     return t
+
+
+def pad_to_bar(t):
+    """Fill a fixture task up to the task bar of 2026-11-26 (30 checks, 10 required probes in still_works): copies of
+    its first outcome probe and of its first keep, under names of their own."""
+    ms = {m['name']: m['checks'] for m in t['milestones']}
+    keep, outcome = ms['still_works'][0], ms['fixed'][0]
+    ms['still_works'] += [dict(keep, name=f'{keep["name"]}_{i}') for i in range(1, vg.MIN_REGRESSION_CHECKS)]
+    have = sum(len(c) for c in ms.values())
+    ms['fixed'] += [dict(outcome, name=f'{outcome["name"]}_{i}') for i in range(1, vg.MIN_TASK_CHECKS - have + 1)]
 
 
 TASKS = ('fix-hero-hud', 'feat-enemy-glow', 'fix-kiln-tags', 'feat-score-hud', 'fix-hero-prefab')
@@ -208,7 +219,8 @@ def game_tasks(start, ref, **over):
     tasks = {}
     for i, n in enumerate(TASKS):
         kind = 'feature' if n.startswith('feat-') else 'bug_fix'
-        t = task(start, ref, name=f'{SLUG}-{n}', seed={'game': SLUG, 'commit': start, 'reference': ref, 'kind': kind})
+        t = task(start, ref, name=f'{SLUG}-{n}', seed={'game': SLUG, 'commit': start, 'reference': ref, 'kind': kind},
+                 **({'tags': ['long-thread', 'large-feature']} if n == 'feat-enemy-glow' else {}))
         tasks[t['name']] = dict(t, **over) if i == 0 else t
     return tasks
 
@@ -795,13 +807,16 @@ class TaskRules(Base):
     def test_a_weight_0_guard_is_no_outcome(self):
         ms = task(self.start, self.ref)['milestones']
         self.assertEqual(self.tasks(milestones=ms), [])
-        ms[2]['checks'][2]['weight'] = 0   # a guard: it gates and pays nothing
+        for c in ms[2]['checks'][2:]:      # guards: they gate and pay nothing (the padding's copies too)
+            c['weight'] = 0
         self.assertEqual(self.tasks(milestones=ms),
                          [f'tasks:Tasks/{SLUG}-{TASKS[0]}.json: 2 required outcome probe(s) outside still_works, fewer '
                           'than 3 (a required probe of weight 0 is a guard, not an outcome) (godot-write-tasks section 1: '
                           'only long threads of multiple edits)'])
         guard = dict(ms[2]['checks'][2], name='hud_kept_guard')
         ms[2]['checks'][2]['weight'] = 1
+        for c in ms[2]['checks'][3:]:
+            c['weight'] = 1
         ms[2]['checks'].append(guard)      # a guard beside three outcomes
         self.assertEqual(self.tasks(milestones=ms), [])
 
@@ -821,6 +836,57 @@ class TaskRules(Base):
         errs = self.tasks(play_args=['-size', '1280x720'], milestones=ms)
         self.assertTrue(any("play_args can't set -size" in e for e in errs), errs)
         self.assertTrue(any("a task play can't set -rendering-method" in e for e in errs), errs)
+
+
+class TaskBar(unittest.TestCase):
+    """The task bar of 2026-11-26: at least 30 checks a task, at least 10 regression checks (required probes in
+    still_works), a large-feature task's seed a feature, and at least one large-feature task a game; errors for a game
+    made from now on, warnings with --task-bar warn."""
+
+    @staticmethod
+    def task(checks=30, still=10, tags=('long-thread',), kind='feature'):
+        probe = {'kind': 'probe', 'play': 'look', 'measure': {'probe': 'player', 'field': 'y', 'agg': 'min'},
+                 'expect': {'op': '>=', 'value': 0}}
+        keeps = [dict(probe, name=f'keep{i}', weight=0) for i in range(still)]
+        outcomes = [dict(probe, name=f'out{i}') for i in range(checks - still)]
+        return {'tags': list(tags), 'seed': {'kind': kind},
+                'milestones': [{'name': 'done', 'checks': outcomes}, {'name': 'still_works', 'checks': keeps}]}
+
+    def test_a_task_at_the_bar(self):
+        self.assertEqual(vg.task_size_errors(self.task()), [])
+        self.assertEqual(vg.task_size_errors(self.task(tags=('long-thread', 'large-feature'))), [])
+
+    def test_too_few_checks_or_regression_checks(self):
+        self.assertEqual(vg.task_size_errors(self.task(checks=29)),
+                         ['29 check(s), fewer than 30: every check counts (build, boot, probes, judges)'])
+        errs = vg.task_size_errors(self.task(checks=30, still=9))
+        self.assertEqual(len(errs), 1)
+        self.assertTrue(errs[0].startswith('9 regression check(s) (required probes in still_works), fewer than 10'))
+
+    def test_an_optional_or_judged_keep_is_no_regression_check(self):
+        t = self.task()
+        keeps = t['milestones'][1]['checks']
+        keeps[0]['required'] = False
+        keeps[1].update(kind='judge')
+        self.assertEqual(len(vg.regression_checks(t)), 8)
+        self.assertEqual(len(vg.task_checks(t)), 30)
+
+    def test_a_large_feature_is_a_feature(self):
+        errs = vg.task_size_errors(self.task(tags=('long-thread', 'large-feature'), kind='bug_fix'))
+        self.assertEqual(errs, ["tagged large-feature but seed.kind is 'bug_fix': a large feature is a \"feature\""])
+
+    def test_a_game_carries_a_large_feature(self):
+        self.assertEqual(vg.large_task_errors({'a': ['long-thread', 'large-feature'], 'b': ['long-thread']}), [])
+        self.assertEqual(len(vg.large_task_errors({'a': ['long-thread'], 'b': []})), 1)
+        self.assertEqual(vg.large_task_errors({}), [])
+
+    def test_errors_now_warnings_for_a_game_made_before(self):
+        thin = self.task(checks=20, still=3)
+        for mode, sev in (('reject', 'error'), ('warn', 'warning')):
+            with unittest.mock.patch.dict(vg.OPTS, task_bar=mode):
+                rep = vg.Report()
+                vg.report_task_bar(rep, 'tasks', 't', vg.task_size_errors(thin))
+                self.assertEqual([s for s, _a, _m in rep.items], [sev, sev])
 
 
 class Units(unittest.TestCase):
@@ -1301,6 +1367,7 @@ class Units(unittest.TestCase):
         self.assertGreaterEqual(len(outcomes), 3)
         self.assertEqual([c['name'] for c in checks['still_works'] if c.get('weight', 1) != 0], [])
         self.assertNotIn('calibrate', json.dumps(t))
+        self.assertEqual((len(vg.task_checks(t)), len(vg.regression_checks(t))), (30, 10))   # the task bar
 
     def test_one_look_judge_marks_its_items_asked_or_keep(self):
         """The one look judge, looks_as_asked: every item asked_ or keep_; with an asked_ item it sits outside

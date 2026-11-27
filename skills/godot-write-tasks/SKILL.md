@@ -1,6 +1,6 @@
 ---
 name: godot-write-tasks
-description: 'How to write the tasks a Godot game ships with (Tasks/ on the repo''s orphan tasks branch, never on main, one GameTask JSON per task, 5 to about 10 per game) : the tasks branch and its worktree, the one bar every task meets (a long thread of multiple edits from the game''s real history: at least 4 hard, the rest medium, never easy or a single fix), the four kinds as where a thread comes from, picking seed.commit and seed.reference, observation-only briefs, play_scene and play_args, milestones and deterministic probe checks (pass/fail never by pixels; judges only for asked looks; one required probe per issue), validating, the no-op and oracle check on your own machine and its failures, every rule with its reason, limits, and what keeps a task gradable and unleaked. Use when a Godot game session writes, moves, checks or reviews tasks, or reads a task check''s result, and before calling a game complete.'
+description: 'How to write the tasks a Godot game ships with (Tasks/ on the repo''s orphan tasks branch, never on main, one GameTask JSON per task, 5 to about 10 per game, at least one of them a large feature, every one with at least 30 checks and 10 regression checks) : the tasks branch and its worktree, the one bar every task meets (a long thread of multiple edits from the game''s real history: at least 4 hard, the rest medium, never easy or a single fix), the four kinds as where a thread comes from, picking seed.commit and seed.reference, observation-only briefs, play_scene and play_args, milestones and deterministic probe checks (pass/fail never by pixels; judges only for asked looks; one required probe per issue), validating, the no-op and oracle check on your own machine and its failures, every rule with its reason, limits, and what keeps a task gradable and unleaked. Use when a Godot game session writes, moves, checks or reviews tasks, or reads a task check''s result, and before calling a game complete.'
 ---
 
 # Writing a game's tasks (Godot)
@@ -205,6 +205,55 @@ decoration earn nothing, and still frames cannot show how controls feel: write a
 player meets (the game-session skill's feel words point at what to measure), and a judge item only for what a frame
 can show.
 
+**Every task: at least 30 checks, at least 10 of them regression checks (owner, 2026-11-26).** A task is judged by
+how much of the game it holds to account, so a thin task is a weak task however long its thread. Every check counts
+toward the 30: build, boot, probes, judges. A regression check is a required probe in `still_works` that reads
+behaviour outside what the task asks to change and holds at both the start and the reference (the task check already
+holds every required `still_works` probe on both sides). Most of a task's checks belong to its asks: several
+scenarios for each stated rule, each case and number checked on its own, so partial work earns partial credit and a
+build that skips one case fails it. The validator rejects a task under either number.
+
+**One shared regression suite per game.** Write a game's regression checks once, not per task: a suite of 20 to 30
+probes over the game's core features (starting a game from the title or menu, the main loop a player repeats, each
+recorded scenario, saving and loading, the settings that exist, pause and resume, each mode and level scene), each
+a keep read the way section 5 says (a literal, or relative to the start, never calibrated; by what a player meets, never
+by a name only one commit has). Keep it on the tasks branch as `Regression/suite.json`, a list of checks outside
+`Tasks/` that nothing loads as a task, and check it once on the game's head with the task check (paste it into one
+task's `still_works`). Every task then takes the whole suite into its `still_works`, minus each check that reads
+something the task asks to change (a check of the very speed the task retunes goes; the menu it leaves alone stays),
+with a start-relative threshold where the task's start is older than the suite. A task left with fewer than 10
+regression checks after that cut gets more of its own keeps, read from the systems around its change. When the game
+gains a feature, add its checks to the suite.
+
+**Large features: at least one task a game (owner, 2026-11-26).** Besides the long threads above, every game carries
+at least one large-feature task: a new play mode, a new map or level (a scene of its own), or a new system, taken
+from a span of the game's history that built it (`seed.kind` `feature`, the tags `long-thread` and `large-feature`). Its brief states the
+contract a player can observe and never how to build it: how the new thing is reached, by the words on the control
+that opens it; each rule, with its numbers; how it ends (a win, a loss, a timer, a score). Its checks come in
+layers:
+
+1. it builds and boots;
+2. the entry is reachable by its caption: a play clicks or touches the words the brief gives and the new mode, map or
+   system starts;
+3. each stated rule in several scripted scenarios, most of the task's checks: the rule holding, its numbers at and
+   past their limits, and the case the rule refuses;
+4. for a map or level, its properties and never its layout: every objective reachable from the spawn, the bounds
+   closed (nothing falls out of the world), the required things present in the stated numbers, a whole match or run
+   playable to its end;
+5. the look, by the `looks_as_asked` judge over several pictures of the new thing;
+6. regression of the modes and maps that existed before (the shared suite);
+7. saving, settings and pause inside the new mode.
+
+No check is tied to the reference's own names, coordinates, sizes, counts of parts or timing: another fair build of
+the same contract names, places and sizes things otherwise, and must pass. A rule the brief states with a number is
+held to that number; a quantity it leaves open is read as a property (reachable, present, ends), never as the
+reference's value.
+
+**Difficulty is what a strong model cannot do (owner, 2026-11-26).** The aim of every task is work that a current
+strong coding model does not finish in one run. A task such a model would solve in one run is not hard enough: give
+it more depth (a longer stretch of the thread, more of the contract, more cases of each rule, the systems around the
+change), never easier checks. Judge this in the session as section 6 says.
+
 ## 2. Picking the commits
 
 ### Starts on the engine
@@ -368,7 +417,8 @@ weighted judge on the start). The usual order:
    and passes on the reference. The required `looks_as_asked` judge goes here, with weight, when it has at least
    one `asked_` item.
 4. `still_works`: probes that what must keep working still does (the player still moves, the HUD still shows, the
-   scene still loads its scenario); the `looks_as_asked` judge goes here, with `"weight": 0`, when all its items are
+   scene still loads its scenario): at least 10 required ones, the game's shared regression suite minus what the
+   task changes (section 1); the `looks_as_asked` judge goes here, with `"weight": 0`, when all its items are
    `keep_` ones (the brief asks for no look but names one to keep).
 5. `quality` (optional, never required): a `judge` for taste items no probe can capture ("reads as a castle",
    readability of text over the scene), and a `code_judge` for code quality. A
@@ -950,8 +1000,14 @@ When tasks are returned for a fix:
 ## 6. Difficulty, limits and what the validator checks
 
 - `difficulty` is `hard`; a game needs at least 4 `hard` tasks, the others may be `medium`, none easier (a task that
-  names no difficulty counts as medium; four is the floor, so aim every task at hard), and `tags` hold `long-thread`.
-  It is your own estimate of the thread, judged in the session (last item below).
+  names no difficulty counts as medium; four is the floor, so aim every task at hard), and `tags` hold `long-thread`;
+  a large-feature task also holds `large-feature`. It is your own estimate of the thread, judged in the session (last
+  item below).
+- **The task bar of 2026-11-26 rejects** (section 1): `tools/validate-game.py` fails a task with fewer than 30 checks
+  or fewer than 10 required probes in `still_works`, a task tagged `large-feature` whose `seed.kind` is not
+  `feature`, and a game with no task tagged `large-feature`. A game made before that date, fixed for a project that
+  only warns on these, is validated with `--task-bar warn`: the same findings print as warnings. Never thin a task to
+  pass: these are floors, and the aim is work a strong model cannot finish in one run.
 - `limits`: 400 turns, 480 min, 150 USD, 1800 s tool timeout unless the task needs more; a long thread needs room.
 - `tools/validate-game.py` fails a game with fewer than 5 tasks or fewer than 4 `hard` ones, and a task that is
   `easy`, has no `seed.reference`, has fewer than 3 required probes of weight above 0 outside `still_works` (a
@@ -1136,9 +1192,7 @@ validator's task rules.
   "title": "The chase camera crowds the boat, loses it by the quay, and the lap count never changes",
   "instruction": "QA played scenario 2 (the harbor circuit; W and S throttle, A and D steer) and reports three things.\n1. The camera rides so close behind the boat that the course ahead can hardly be seen. It should sit well back and above the boat, so the course ahead can be seen past it.\n2. In the turn at the second buoy, beside the quay, the quay and the moored boats cut off the view of the boat. The boat should stay in clear view through that turn.\n3. In scenario 3 (the boat on the home straight of its first lap), the lap count at the top of the screen still reads LAP 1/3 after the boat crosses the finish line. It should show the lap the boat is on.\nSteering and throttle must keep working as they do now, and the speed readout and the race timer must stay on screen where they are.",
   "engine": "godot-4.7",
-  "seed": {"game": "harbor-run", "kind": "correction",
-           "commit": "1111111111111111111111111111111111111111",
-           "reference": "2222222222222222222222222222222222222222"},
+  "seed": {"game": "harbor-run", "kind": "correction", "commit": "1111111111111111111111111111111111111111", "reference": "2222222222222222222222222222222222222222"},
   "play_scene": null,
   "play_args": ["-scenario", "2"],
   "difficulty": "hard",
@@ -1146,84 +1200,45 @@ validator's task rules.
   "limits": {"max_turns": 400, "max_minutes": 480, "max_usd": 150, "tool_timeout_seconds": 1800},
   "milestones": [
     {"name": "builds", "checks": [
-      {"name": "project_builds", "kind": "build", "weight": 0}]},
+      {"name": "project_builds", "kind": "build", "weight": 0}
+    ]},
     {"name": "boots", "checks": [
       {"name": "boots_clean", "kind": "boot", "seconds": 60, "weight": 0, "needs": ["project_builds"]},
-      {"name": "no_script_errors", "kind": "log_absent", "pattern": "SCRIPT ERROR", "weight": 0, "needs": ["boots_clean"]}]},
+      {"name": "no_script_errors", "kind": "log_absent", "pattern": "SCRIPT ERROR", "weight": 0, "needs": ["boots_clean"]}
+    ]},
     {"name": "fixed_camera", "checks": [
-      {"name": "camera_well_back", "kind": "probe", "weight": 2, "needs": ["boots_clean"],
-       "describe": "While the boat is driven, the camera sits well back from it: at least 1.3 times as far as at the start.",
-       "play": "drive",
-       "measure": {"probe": "camera", "field": "distance", "window": [8, 21], "agg": "mean"},
-       "expect": {"op": ">=", "start_times": 1.3}},
-      {"name": "camera_above_boat", "kind": "probe", "weight": 1, "needs": ["boots_clean"],
-       "describe": "While the boat is driven, the camera sits above it: at least 1 m higher over the boat than at the start.",
-       "play": "drive",
-       "measure": {"probe": "camera", "field": "height", "window": [8, 21], "agg": "mean"},
-       "expect": {"op": ">=", "start_plus": 1.0}},
-      {"name": "boat_in_view_by_quay", "kind": "probe", "weight": 2, "needs": ["boots_clean"],
-       "describe": "Through the turn at the second buoy, beside the quay, nothing stands between the camera and the boat.",
-       "play": {"name": "quay_turn", "seconds": 12,
-                "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8},
-                           {"t": 2, "key": "<Keyboard>/w", "press": true},
-                           {"t": 4, "key": "<Keyboard>/d", "press": true},
-                           {"t": 8, "key": "<Keyboard>/d", "press": false},
-                           {"t": 11, "key": "<Keyboard>/w", "press": false}]},
-       "measure": {"probe": "camera", "field": "occluded", "window": [3, 11], "agg": "max"},
-       "expect": {"op": "<=", "value": 0}},
-      {"name": "looks_as_asked", "kind": "judge", "required": true, "weight": 2, "needs": ["boots_clean"],
-       "before": true, "reference": true,
-       "question": "Does the chase camera show the boat and the course the way the request asks, with the HUD where it was?",
-       "rubric": [{"key": "asked_course_ahead_seen", "required": true,
-                   "criterion": "While the boat is driven, the course ahead can be seen past the boat."},
-                  {"key": "asked_boat_in_clear_view", "required": true,
-                   "criterion": "The boat stays in clear view through the turn at the second buoy, beside the quay."},
-                  {"key": "keep_speed_readout_in_place", "required": true,
-                   "criterion": "The speed readout is on screen where it is in the BEFORE pictures."},
-                  {"key": "keep_race_timer_in_place", "required": true,
-                   "criterion": "The race timer is on screen where it is in the BEFORE pictures."}],
-       "plays": [{"name": "straight_run", "seconds": 12,
-                  "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true},
-                             {"t": 11, "key": "<Keyboard>/w", "press": false}]},
-                 {"name": "quay_turn", "seconds": 12,
-                  "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8},
-                             {"t": 2, "key": "<Keyboard>/w", "press": true},
-                             {"t": 4, "key": "<Keyboard>/d", "press": true},
-                             {"t": 8, "key": "<Keyboard>/d", "press": false},
-                             {"t": 11, "key": "<Keyboard>/w", "press": false}]}]}]},
+      {"name": "camera_well_back", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "While the boat is driven, the camera sits well back from it: at least 1.3 times as far as at the start.", "play": "drive", "measure": {"probe": "camera", "field": "distance", "window": [8, 21], "agg": "mean"}, "expect": {"op": ">=", "start_times": 1.3}},
+      {"name": "camera_above_boat", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "While the boat is driven, the camera sits above it: at least 1 m higher over the boat than at the start.", "play": "drive", "measure": {"probe": "camera", "field": "height", "window": [8, 21], "agg": "mean"}, "expect": {"op": ">=", "start_plus": 1.0}},
+      {"name": "boat_in_view_by_quay", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "Through the turn at the second buoy, beside the quay, nothing stands between the camera and the boat.", "play": {"name": "quay_turn", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 4, "key": "<Keyboard>/d", "press": true}, {"t": 8, "key": "<Keyboard>/d", "press": false}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "camera", "field": "occluded", "window": [3, 11], "agg": "max"}, "expect": {"op": "<=", "value": 0}},
+      {"name": "camera_well_back_by_quay", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "Through the turn by the quay, the camera sits at least 1.3 times as far back as at the start.", "play": {"name": "quay_turn", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 4, "key": "<Keyboard>/d", "press": true}, {"t": 8, "key": "<Keyboard>/d", "press": false}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "camera", "field": "distance", "window": [3, 11], "agg": "mean"}, "expect": {"op": ">=", "start_times": 1.3}},
+      {"name": "camera_well_back_steering_left", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "Steering left at speed, the camera sits at least 1.3 times as far back as at the start.", "play": {"name": "steer_left", "seconds": 12, "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 11, "key": "<Keyboard>/w", "press": false}, {"t": 3, "key": "<Keyboard>/a", "press": true}, {"t": 9, "key": "<Keyboard>/a", "press": false}]}, "measure": {"probe": "camera", "field": "distance", "window": [3, 11], "agg": "mean"}, "expect": {"op": ">=", "start_times": 1.3}},
+      {"name": "camera_well_back_steering_right", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "Steering right at speed, the camera sits at least 1.3 times as far back as at the start.", "play": {"name": "steer_right", "seconds": 12, "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 11, "key": "<Keyboard>/w", "press": false}, {"t": 3, "key": "<Keyboard>/d", "press": true}, {"t": 9, "key": "<Keyboard>/d", "press": false}]}, "measure": {"probe": "camera", "field": "distance", "window": [3, 11], "agg": "mean"}, "expect": {"op": ">=", "start_times": 1.3}},
+      {"name": "camera_well_back_on_home_straight", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "On the home straight of scenario 3, the camera sits at least 1.3 times as far back as at the start.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "camera", "field": "distance", "window": [2, 10], "agg": "mean"}, "expect": {"op": ">=", "start_times": 1.3}},
+      {"name": "camera_above_boat_by_quay", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "Through the turn by the quay, the camera sits at least 1 m higher over the boat than at the start.", "play": {"name": "quay_turn", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 4, "key": "<Keyboard>/d", "press": true}, {"t": 8, "key": "<Keyboard>/d", "press": false}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "camera", "field": "height", "window": [3, 11], "agg": "mean"}, "expect": {"op": ">=", "start_plus": 1.0}},
+      {"name": "camera_above_boat_steering_left", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "Steering left at speed, the camera sits at least 1 m higher over the boat than at the start.", "play": {"name": "steer_left", "seconds": 12, "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 11, "key": "<Keyboard>/w", "press": false}, {"t": 3, "key": "<Keyboard>/a", "press": true}, {"t": 9, "key": "<Keyboard>/a", "press": false}]}, "measure": {"probe": "camera", "field": "height", "window": [3, 11], "agg": "mean"}, "expect": {"op": ">=", "start_plus": 1.0}},
+      {"name": "camera_above_boat_on_home_straight", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "On the home straight of scenario 3, the camera sits at least 1 m higher over the boat than at the start.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "camera", "field": "height", "window": [2, 10], "agg": "mean"}, "expect": {"op": ">=", "start_plus": 1.0}},
+      {"name": "boat_in_view_by_quay_steering_left", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "Taking the turn by the quay to the left, nothing stands between the camera and the boat.", "play": {"name": "quay_turn_left", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 11, "key": "<Keyboard>/w", "press": false}, {"t": 4, "key": "<Keyboard>/a", "press": true}, {"t": 8, "key": "<Keyboard>/a", "press": false}]}, "measure": {"probe": "camera", "field": "occluded", "window": [3, 11], "agg": "max"}, "expect": {"op": "<", "value": 1}},
+      {"name": "looks_as_asked", "kind": "judge", "required": true, "weight": 2, "needs": ["boots_clean"], "before": true, "reference": true, "question": "Does the chase camera show the boat and the course the way the request asks, with the HUD where it was?", "rubric": [{"key": "asked_course_ahead_seen", "required": true, "criterion": "While the boat is driven, the course ahead can be seen past the boat."}, {"key": "asked_boat_in_clear_view", "required": true, "criterion": "The boat stays in clear view through the turn at the second buoy, beside the quay."}, {"key": "keep_speed_readout_in_place", "required": true, "criterion": "The speed readout is on screen where it is in the BEFORE pictures."}, {"key": "keep_race_timer_in_place", "required": true, "criterion": "The race timer is on screen where it is in the BEFORE pictures."}], "plays": [{"name": "straight_run", "seconds": 12, "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}, {"name": "quay_turn", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 4, "key": "<Keyboard>/d", "press": true}, {"t": 8, "key": "<Keyboard>/d", "press": false}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}]}
+    ]},
     {"name": "fixed_lap_count", "checks": [
-      {"name": "lap_count_shows_lap_two", "kind": "probe", "weight": 3, "needs": ["boots_clean"],
-       "describe": "In scenario 3, after the boat crosses the finish line, the lap count at the top of the screen reads LAP 2/3.",
-       "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"],
-                "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true},
-                           {"t": 10, "key": "<Keyboard>/w", "press": false}]},
-       "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text",
-                   "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [11, 14], "agg": "max"},
-       "expect": {"op": ">=", "value": 1}}]},
+      {"name": "lap_count_shows_lap_two", "kind": "probe", "weight": 3, "needs": ["boots_clean"], "describe": "In scenario 3, after the boat crosses the finish line, the lap count at the top of the screen reads LAP 2/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [11, 14], "agg": "max"}, "expect": {"op": ">=", "value": 1}},
+      {"name": "lap_count_leaves_lap_one", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "In scenario 3, after the boat crosses the finish line, the lap count no longer reads LAP 1/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*1\\s*/\\s*3", "of": "any", "window": [11, 14], "agg": "max"}, "expect": {"op": "<", "value": 1}},
+      {"name": "lap_count_reads_lap_two_at_the_end", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "In scenario 3, at the end of the play, the lap count still reads LAP 2/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [13, 14], "agg": "min"}, "expect": {"op": ">=", "value": 1}},
+      {"name": "lap_count_stays_on_lap_two", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "In scenario 3, while the boat drives on past the finish line, the lap count keeps reading LAP 2/3.", "play": {"name": "cross_finish_and_drive_on", "seconds": 20, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 18, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [12, 20], "agg": "min"}, "expect": {"op": ">=", "value": 1}},
+      {"name": "lap_count_never_reads_lap_three_early", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "In scenario 3, driving on past the finish line, the lap count does not jump to LAP 3/3.", "play": {"name": "cross_finish_and_drive_on", "seconds": 20, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 18, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*3\\s*/\\s*3", "of": "any", "window": [12, 20], "agg": "max"}, "expect": {"op": "<", "value": 1}}
+    ]},
     {"name": "still_works", "checks": [
-      {"name": "throttle_still_moves_boat", "kind": "probe", "weight": 0, "needs": ["boots_clean"],
-       "describe": "The boat still travels under the throttle.",
-       "play": "drive",
-       "measure": {"probe": "player", "field": "moved", "agg": "max"},
-       "expect": {"op": ">=", "value": 5}},
-      {"name": "steering_still_turns_boat", "kind": "probe", "weight": 0, "needs": ["boots_clean"],
-       "describe": "The boat still turns when it is steered.",
-       "play": "drive",
-       "measure": {"probe": "objects", "select": {"tag": "player"}, "field": "yaw", "of": "first",
-                   "window": [5, 16], "agg": "range"},
-       "expect": {"op": ">=", "value": 20}},
-      {"name": "speed_readout_still_shown", "kind": "probe", "weight": 0, "needs": ["boots_clean"],
-       "describe": "The speed readout at the lower right still shows the boat's speed while it is driven.",
-       "play": "drive",
-       "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0.7, 0.8, 1, 1]}, "field": "number",
-                   "of": "max", "window": [3, 6], "agg": "max"},
-       "expect": {"op": ">", "value": 0}},
-      {"name": "race_timer_still_runs", "kind": "probe", "weight": 0, "needs": ["boots_clean"],
-       "describe": "The race timer at the upper right still counts up.",
-       "play": "drive",
-       "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0.7, 0, 1, 0.15]}, "field": "clock",
-                   "of": "max", "window": [2, 21], "agg": "rises"},
-       "expect": {"op": ">=", "value": 5}}]}
+      {"name": "throttle_still_moves_boat", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "The boat still travels under the throttle.", "play": "drive", "measure": {"probe": "player", "field": "moved", "agg": "max"}, "expect": {"op": ">=", "value": 5}},
+      {"name": "steering_still_turns_boat", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "The boat still turns when it is steered.", "play": "drive", "measure": {"probe": "objects", "select": {"tag": "player"}, "field": "yaw", "of": "first", "window": [5, 16], "agg": "range"}, "expect": {"op": ">=", "value": 20}},
+      {"name": "speed_readout_still_shown", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "The speed readout at the lower right still shows the boat's speed while it is driven.", "play": "drive", "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0.7, 0.8, 1, 1]}, "field": "number", "of": "max", "window": [3, 6], "agg": "max"}, "expect": {"op": ">", "value": 0}},
+      {"name": "race_timer_still_runs", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "The race timer at the upper right still counts up.", "play": "drive", "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0.7, 0, 1, 0.15]}, "field": "clock", "of": "max", "window": [2, 21], "agg": "rises"}, "expect": {"op": ">=", "value": 5}},
+      {"name": "boat_still_reverses", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "The boat still backs away under reverse throttle.", "play": {"name": "reverse", "seconds": 10, "inputs": [{"t": 1, "key": "<Keyboard>/s", "press": true}, {"t": 7, "key": "<Keyboard>/s", "press": false}]}, "measure": {"probe": "player", "field": "moved", "agg": "max"}, "expect": {"op": ">=", "value": 2}},
+      {"name": "throttle_still_moves_boat_on_home_straight", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "In scenario 3, the boat still travels under the throttle.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "player", "field": "moved", "agg": "max"}, "expect": {"op": ">=", "value": 5}},
+      {"name": "steering_left_still_turns_boat", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "The boat still turns when it is steered left.", "play": {"name": "steer_left", "seconds": 12, "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 11, "key": "<Keyboard>/w", "press": false}, {"t": 3, "key": "<Keyboard>/a", "press": true}, {"t": 9, "key": "<Keyboard>/a", "press": false}]}, "measure": {"probe": "objects", "select": {"tag": "player"}, "field": "yaw", "of": "first", "window": [3, 11], "agg": "range"}, "expect": {"op": ">=", "value": 20}},
+      {"name": "speed_readout_still_shown_by_quay", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "Through the turn by the quay, the speed readout at the lower right still shows the boat's speed.", "play": {"name": "quay_turn", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 4, "key": "<Keyboard>/d", "press": true}, {"t": 8, "key": "<Keyboard>/d", "press": false}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0.7, 0.8, 1, 1]}, "field": "number", "of": "max", "window": [4, 8], "agg": "max"}, "expect": {"op": ">", "value": 0}},
+      {"name": "race_timer_still_runs_by_quay", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "Through the turn by the quay, the race timer at the upper right still counts up.", "play": {"name": "quay_turn", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 4, "key": "<Keyboard>/d", "press": true}, {"t": 8, "key": "<Keyboard>/d", "press": false}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0.7, 0, 1, 0.15]}, "field": "clock", "of": "max", "window": [2, 11], "agg": "rises"}, "expect": {"op": ">=", "value": 3}},
+      {"name": "lap_count_still_shown", "kind": "probe", "weight": 0, "needs": ["boots_clean"], "describe": "The lap count still shows at the top of the screen as the race starts.", "play": "look", "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*\\d", "of": "any", "window": [2, 18], "agg": "min"}, "expect": {"op": ">=", "value": 1}}
+    ]}
   ]
 }
 ```
@@ -1234,6 +1249,10 @@ validator's task rules.
   ahead can be seen past it", "in clear view through that turn"), and the looks it names to keep as `keep_` items
   (where the two readouts sit on screen), with `before` and `reference`. It has `asked_` items, so it sits in an
   outcome milestone with weight; the start fails its `asked_` items and passes its `keep_` ones.
+- **Thirty checks, most of them the asks'.** Each reported problem is checked in several plays: the camera's distance
+  and height while driving, through the quay turn, steering each way and on the home straight; the boat in view
+  through the quay turn both ways; the lap count leaving LAP 1/3, reading LAP 2/3 at the end and while the boat drives
+  on, and not jumping to LAP 3/3.
 - **The weight** is on the outcome probes of `fixed_camera` and `fixed_lap_count`, at least one per issue, and on the
   `looks_as_asked` judge, which the start fails. `builds`, `boots` and every check of `still_works` carry `"weight":
   0` because the start already passes them.
@@ -1250,4 +1269,7 @@ validator's task rules.
 - **Every named keep has its check.** Throttle, steering, the speed readout and the race timer each get a required
   `still_works` probe of what the player meets (literal thresholds: a `still_works` probe never calibrates), and
   where the two readouts sit on screen is a `keep_` item of the look judge.
+- **Ten regression checks** in `still_works`, from the game's shared suite (section 1): the named keeps, and the core
+  features the task leaves alone (reversing, the throttle on the home straight, steering left, the readout and the
+  timer through the quay turn, the lap count shown as the race starts).
 - `limits` are written out: left out, the schema's lower defaults apply. The optional `quality` milestone is left out.

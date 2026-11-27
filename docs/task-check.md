@@ -194,7 +194,10 @@ A task is **VALID** when all of this holds:
 - every required probe in the `still_works` milestone already passes at the start. What must keep working has to work
   before the change, or the probe is broken and would fail every correct solution. A still-works probe the start has
   no samples for (its play crashed or ended early, which is often the task's own bug) doesn't count against it; one
-  that finds nothing to measure in a start that ran does;
+  that finds nothing to measure in a start that ran does. These are the task's regression checks: with the reference
+  passing every required check, each one holds on both sides, so it reads behaviour the change leaves alone. A task
+  needs at least 10 of them and at least 30 checks in all (`validate-game.py` counts them; godot-write-tasks
+  section 1, the game's shared regression suite);
 - a no-op scores zero: no check the start passes carries weight, so build, boot and `still_works` checks take
   `"weight": 0` (`tools/validate-game.py` refuses a task where one doesn't), and so does any other check true of the
   start, as the Lab scores a no-op on every check: a `log_absent`, `file_exists` or `package` check (the task check
