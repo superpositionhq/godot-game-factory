@@ -262,8 +262,9 @@ agent tool put into a turn itself. The rows go up to the release commit; the ses
 those named with `--exclude-sessions` are left out; each session is named `session_NN`, the same in both files, so
 `session_id` and `time` tie a reply to its tool calls; the text is scrubbed like every other text file of the
 delivery. `manifest.json` counts the rows (`history.sessions`: `messages` and `actions`, each with `file` and
-`rows`). Both files are optional, and the validator reports what it finds here as warnings and notes, never errors.
-The `user.direction` rows of `workflow.jsonl` stay as they are.
+`rows`). Both files are required, each with at least one row: a game without either, or with either empty, is
+rejected (the packager refuses it and the validator reports an error); what is wrong inside a row is a warning. The
+`user.direction` rows of `workflow.jsonl` stay as they are.
 
 **Tasks.** A game is complete when its repo's orphan `tasks` branch has `Tasks/`: tasks an agent can be given on
 this game (a bug fix from its history, a correction from a person's direction, a feature, a look or content change),

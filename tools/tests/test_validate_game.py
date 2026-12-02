@@ -2324,6 +2324,10 @@ class Dataset(Base):
                     write(ds, f'History/lfs/objects/{f[:2]}/{f[2:4]}/{f}', read(os.path.join(d, f), 'rb'))
                     n_lfs += 1
                     lfs_bytes += os.path.getsize(os.path.join(d, f))
+        write(ds, 'History/sessions/messages.jsonl', json.dumps({'time': '2026-11-10T10:00:00Z', 'session_id': 'session_01',
+                                                                  'role': 'user', 'text': 'Make the kiln game.'}) + '\n')
+        write(ds, 'History/sessions/actions.jsonl', json.dumps({'time': '2026-11-10T10:00:05Z', 'session_id': 'session_01',
+                                                                 'event': 'PostToolUse'}) + '\n')
         tasks_src = os.path.join(self.tmp, f'tasks{self.n}_{self.made}')
         os.makedirs(tasks_src)
         names = sorted(f'{SLUG}-{n}' for n in TASKS)
@@ -2349,7 +2353,8 @@ class Dataset(Base):
              'build': {'config': 'Release', 'commit': head, 'exe': 'Build/KilnRun.exe'},
              'history': {'bundle': f'History/{SLUG}.bundle', 'head': head,
                          'commits': int(git(repo, 'rev-list', '--count', 'main')), 'refs': ['refs/heads/main'],
-                         'lfs_objects': n_lfs, 'lfs_bytes': lfs_bytes, 'authors_anonymised': True},
+                         'lfs_objects': n_lfs, 'lfs_bytes': lfs_bytes, 'authors_anonymised': True,
+                         'sessions': {n: {'file': f'History/sessions/{n}.jsonl', 'rows': 1} for n in ('messages', 'actions')}},
              'brief': {'brief': 'Brief/brief.md', 'design': 'Brief/design.md'},
              'tasks': {'count': len(names), 'names': names, 'schema': 'game-task/1'}}
         if mutate:
@@ -2396,6 +2401,22 @@ class Dataset(Base):
                 vg.run_layout_validator(rep, z, False)
             self.assertEqual(errors(rep), [])
             self.assertTrue(any('PENDING' in m for s, a, m in rep.items), rep.items)
+
+    def test_sessions_required(self):
+        """A game without History/sessions/messages.jsonl or actions.jsonl, or with one of them empty, is rejected."""
+        for name in ('messages', 'actions'):
+            def missing(m, ds):
+                os.remove(os.path.join(ds, 'History', 'sessions', f'{name}.jsonl'))
+            self.assertIn(f'no {name}.jsonl: a game is rejected without its creation sessions (package it again where '
+                          'they were recorded)', self.said(missing))
+
+            def empty(m, ds):
+                write(ds, f'History/sessions/{name}.jsonl', '\n')
+            self.assertEqual(self.said(empty), [f'{name}.jsonl holds no row: a game is rejected without its creation sessions'])
+
+            def unlisted(m, ds):
+                del m['history']['sessions'][name]
+            self.assertEqual(self.said(unlisted), [f'$.history.sessions: missing "{name}"'])
 
     def test_dataset_errors(self):
         def mutate(m, ds):
