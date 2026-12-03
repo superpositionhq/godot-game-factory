@@ -133,13 +133,20 @@ def describe(check, value, limit, start, fix, why=None):
     return detail + (f": {why}" if why else "")
 
 
+def gate_skipped(play, gate):
+    """A row's detail when the gate rule skips it (check.Grade.gate_miss; the Lab's game grader 1.42.0)."""
+    return f"skipped: task play {play}'s input did not land, failed at its gate check {gate}; no other check of the " \
+           "play is graded"
+
+
 def noop_score(task, start, judged=None):
     """(score, names, unscored): what doing nothing earns, the weighted share of every check the start passes as the
     Lab scores a no-op, the passed checks that carry weight, and the `judge` checks that carry weight whose start
     score isn't known. `judged`: {judge name: whether the start passes it as the writer scored it, or None when it
     isn't scored}; a code_judge earns a no-op nothing (it has no change to review)."""
-    weights = {c["name"]: c["weight"] for _, c in tasks.checks(task)}
-    kinds = {c["name"]: c["kind"] for _, c in tasks.checks(task)}
+    skipped = {c["name"] for c in start["checks"] if str(c["detail"]).startswith("skipped: task play ")}  # gate rule
+    weights = {c["name"]: c["weight"] for _, c in tasks.checks(task) if c["name"] not in skipped}
+    kinds = {c["name"]: c["kind"] for _, c in tasks.checks(task) if c["name"] not in skipped}
     total = sum(weights.values())
     names = [c["name"] for c in start["checks"]
              if kinds.get(c["name"]) not in JUDGES and c["passed"] and weights.get(c["name"], 0) > 0
