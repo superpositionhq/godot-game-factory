@@ -349,6 +349,9 @@ class TaskErrors(unittest.TestCase):
         rows = grade(task, "start", start, good)["checks"]
         self.assertIn("the play's input did not land: click Begin at 2 s", rows[0]["detail"])
         self.assertEqual((rows[1]["passed"], rows[1]["detail"]), (False, verdict.gate_skipped("open_menu", "first")))
+        self.assertEqual((rows[1]["state"], rows[1]["skipped_by"]), ("not_run", "first"))
+        self.assertEqual((rows[0]["gate"]["play"], rows[0]["gate"]["missed"]), ("open_menu", miss))
+        self.assertEqual(rows[0]["gate"]["staged"], [{"t": 2, "widget": "Begin", "click": True}])
         self.assertEqual(verdict.noop_score(task, {"checks": rows})[0], 0.0)
 
     def test_an_optional_click_that_found_nothing_to_press_is_no_miss_and_any_other_miss_still_is(self):
