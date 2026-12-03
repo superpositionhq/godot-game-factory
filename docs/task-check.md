@@ -218,7 +218,9 @@ A task is **VALID** when all of this holds:
   inputs didn't land on the reference (`inputs_missed`, a named screenshot, an
   `optional` click that found nothing on screen and a `disabled` click on its button shown disabled aside; a click or
   a touch on a control still out of its container's view, or on one something else is over (`covered by another
-  control`), and a shot whose event never came (`shot_when`), are never set aside). A probe whose `since` event never
+  control`), and a shot whose event never came (`shot_when`), are never set aside). On either side one input that didn't land fails one
+  check only, the first of its play; the play's later checks read `skipped: task play P's input did not land, failed at
+  its gate check X` and count neither for nor against (the gate rule, as the Lab's grader has it). A probe whose `since` event never
   comes on the reference has no value there: uncalibrated when its threshold is calibrated or relative to the start,
   a fail when it is a literal.
   No version of the game can be graded by such a check;

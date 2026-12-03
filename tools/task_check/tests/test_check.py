@@ -336,6 +336,21 @@ class TaskErrors(unittest.TestCase):
         self.assertTrue(first_row(task, "reference", None, side("reference", FakeProject(answering(missed=shot)), task))[0],
                         "a named screenshot not taken changes nothing the game did")
 
+    def test_a_miss_fails_the_plays_first_check_and_skips_its_others(self):
+        """The gate rule (the Lab's game grader 1.42.0): one input that didn't land is one failed check; the play's
+        later checks are skipped and out of the no-op's score."""
+        tap = {"name": "open_menu", "seconds": 5, "inputs": [{"t": 2, "widget": "Begin", "click": True}]}
+        y = {"probe": "player", "field": "y", "agg": "max"}
+        task = task_with(probe("first", play=tap, measure=y, expect={"op": ">=", "value": 0}),
+                         probe("second", play=tap, measure=y, expect={"op": ">=", "value": 0}))
+        miss = [{"t": 2.0, "kind": "click", "target": "Begin", "why": "no visible control matches it"}]
+        good = side("reference", FakeProject(answering()), task)
+        start = side("start", FakeProject(answering(missed=miss)), task)
+        rows = grade(task, "start", start, good)["checks"]
+        self.assertIn("the play's input did not land: click Begin at 2 s", rows[0]["detail"])
+        self.assertEqual((rows[1]["passed"], rows[1]["detail"]), (False, verdict.gate_skipped("open_menu", "first")))
+        self.assertEqual(verdict.noop_score(task, {"checks": rows})[0], 0.0)
+
     def test_an_optional_click_that_found_nothing_to_press_is_no_miss_and_any_other_miss_still_is(self):
         """A click on what a game shows only sometimes (`optional`): when no shown Control matches it, the play went
         on and nothing missed; a click that isn't optional, or an optional one whose Control took no press, missed."""

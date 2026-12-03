@@ -76,6 +76,7 @@ MOBILE_DRIVE = [_push(1.0, [0.15, 0.6], 5.0), _push(6.0, [0.25, 0.75], 2.0), _pu
                 _push(15.0, [0.15, 0.6], 6.0)]
 JUDGES = ("judge", "code_judge")
 NOT_JUDGED = "not asked: a model's check, answered by the task's writer (judge-shots)"
+MISSED = "the play's input did not land"  # landing's words for a miss that is this side's (gate_miss)
 NO_OWN_PLAY = judges.NO_OWN_PLAY
 NO_REFERENCE = verdict.NO_REFERENCE
 PACKAGED_SECONDS = 20  # a package check's play of the exported player
@@ -716,7 +717,22 @@ class Grade:
             if theirs:
                 return (f"in the reference's play {play['name']}, an input did not land ({missed_text(theirs)}): the "
                         "task's own fix can't be driven by its play"), None
-        return None, f"the play's input did not land: {missed_text(rows)}"
+        return None, f"{MISSED}: {missed_text(rows)}"
+
+    def gate_miss(self, check):
+        """(play name, why) when probe `check`'s task play missed an input on this side and the miss is this side's
+        (landing: the reference's play landed it), else None. The gate rule, as the Lab's game grader 1.42.0 has it
+        (its plays.gate_miss): the first check of such a play fails for the miss, and every later check of the play is
+        skipped, left out of the score (verdict.noop_score), never a fail of its own. Judges are never asked here."""
+        if check["kind"] != "probe" or not isinstance(check.get("play"), dict):
+            return None
+        try:
+            landed = self.landing(check["play"])
+        except (OSError, RuntimeError, ValueError):
+            return None
+        if landed and landed[0] is None and landed[1].startswith(MISSED):
+            return check["play"]["name"], landed[1]
+        return None
 
     def check(self, check):
         kind = check["kind"]
@@ -763,11 +779,13 @@ class Grade:
     def run(self):
         """{"checks": [{name, kind, passed, required, detail, group}], "probes": {name: {value, threshold, start,
         fix}}}."""
-        rows, passed = [], {}
+        rows, passed, gates = [], {}, {}
         for group, check in tasks.checks(self.task):
             missing = [n for n in check["needs"] if not passed.get(n)]
             if missing:
                 ok, detail = False, f"not run: needs {missing[0]}"
+            elif (miss := self.gate_miss(check)) and miss[0] in gates:
+                ok, detail = False, verdict.gate_skipped(miss[0], gates[miss[0]])
             else:
                 try:
                     ok, detail = self.check(check)
@@ -777,6 +795,9 @@ class Grade:
                     raise  # the machine can't run Godot (its limiter, no desktop): no verdict on the game
                 except (OSError, RuntimeError, ValueError) as exc:
                     ok, detail = False, f"the checker failed ({type(exc).__name__}: {str(exc)[:200]})"
+                if miss:  # the play's gate (the Lab's game grader 1.42.0)
+                    gates[miss[0]] = check["name"]
+                    ok, detail = False, detail if not ok else f"task play {miss[0]}: {miss[1]}"
             passed[check["name"]] = bool(ok)
             rows.append({"name": check["name"], "kind": check["kind"], "passed": bool(ok),
                          "required": check["required"], "weight": check["weight"], "detail": str(detail)[:700],

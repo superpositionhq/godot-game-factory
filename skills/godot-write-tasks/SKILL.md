@@ -739,7 +739,9 @@ the reference (the oracle) passes every required check, and every required `stil
 start (below, "The no-op and the oracle, on your own machine"). **Every check is
 run before it is submitted, on both sides, and you read the measurement**: it fails at the start, passes on the
 reference, the play's inputs landed (`inputs_missed` empty, `probe.log`), the probe matched something (its rows),
-and the judge's frames show the moment. A threshold comes from the instruction, from the start or from calibration,
+and the judge's frames show the moment. An input that does not land fails only the first check of its play, and
+the play's later checks are skipped (as the Lab's grader does): put the check that proves the play reached its state
+first, so a miss is reported where it happened. A threshold comes from the instruction, from the start or from calibration,
 never a number picked because the reference passes it. **The reference does everything the instruction asks**, in a
 place a play can reach; where it doesn't, the task needs another reference. Write the probes per
 [docs/task-probes.md](../../docs/task-probes.md), then check the game's tasks **together, in one background run** (one
