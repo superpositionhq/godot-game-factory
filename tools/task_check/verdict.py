@@ -50,6 +50,8 @@ every required one is answered and agrees)."""
 
 import math
 
+import task_rubric  # tools/task_rubric.py (the checker runs with tools/ on its path)
+
 from . import probes, tasks
 
 JUDGES = ("judge", "code_judge")
@@ -168,6 +170,11 @@ def verdict(task, reference, start, judged=None):
     detail}]}). `reference` None: a start-only check. `judged`: the writer's scores of the start on its `judge` checks
     (noop_score)."""
     why, notes = [], []
+    if task.get("rubric") and start is not None:  # the progress gate (the Lab's game grader 1.45.0)
+        shown = task_rubric.start_shows_no_progress(task["rubric"], start["checks"])
+        if shown is not None:
+            why.append(f"progress gate: the start fails none of {', '.join(shown) or 'no compared check'}, so every "
+                       "delivery would score 0: give an outcome milestone a feature check the start fails")
     every = {c["name"]: (group, c) for group, c in tasks.checks(task)}
     required = tasks.gating(task)
     still = tasks.still_works(task)
