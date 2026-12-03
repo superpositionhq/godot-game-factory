@@ -206,6 +206,10 @@ A task is **VALID** when all of this holds:
   earns can't be told). A `code_judge` earns a no-op nothing: the Lab's has no change to review;
 - every probe has a threshold, required or not: one that can't be calibrated (`uncalibrated`) stops the Lab's check of
   the task, whichever probe it is;
+- no required probe's threshold relative to the start (`calibrate`, `start_times`, `start_plus`) sits between a
+  start and a reference that measure under 0.1% apart: a correct build lands on either side of such a line by the
+  engine's noise (`fragile line`, below). A line clearly between the two sides is fair with no number in the
+  instruction;
 - no probe that carries weight, outside `still_works`, reads the same on the start and the reference, whatever its
   threshold (a literal too): it measures nothing the change moves, so it is uncalibrated, never a pass. A still-works
   probe and a required probe of weight 0 (a guard) read the same on purpose. For a calibrated threshold the Lab's
@@ -435,6 +439,11 @@ The bug doesn't show in what the probes measure.
   `scene` (`res://scenes/Arena.tscn`) and `args` (`["-scenario", "2"]`), and the inputs that trigger the bug.
 - The measure is the wrong one: compare the start's and the reference's `probe.json` samples for the field you read
   and pick one that differs.
+
+**`fragile line in X: the start measures S and the reference R, under 0.1% apart, ...`.** A required probe whose
+threshold is relative to the start reads almost the same on both sides, so its line sits inside the engine's own
+noise and a correct build can fail it. Measure something the change moves clearly (a different field, window or
+play), or state the number in the instruction and use it as a literal.
 
 **`uncalibrated: ... the start and the reference both measure N`.** The measures are equal on both sides, so there is
 nothing to put a threshold between: the probe doesn't see the change. Measure something the fix changes (a

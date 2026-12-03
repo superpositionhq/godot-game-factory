@@ -37,6 +37,10 @@ every required check, as the Lab's own no-op and oracle check of a task holds th
   nothing to measure in a start that ran is;
 - a required check of weight 0 outside still_works that the start passes is a guard, not refused (it rewards
   nothing; a task may hold more guards than still_works' 32);
+- no required probe's threshold is relative to the start (calibrate, start_times, start_plus) while its start and
+  reference measures differ by at most FRAGILE of the larger: a correct build lands on either side of such a line by
+  noise (fragile_lines). A line part of the way from the start to the reference is otherwise fair with no number in
+  the instruction;
 - a no-op scores zero: no check the start passes carries weight. The cloud's score is the weighted share of every
   check passed, judges and log_absent, file_exists and package checks too, so build, boot and still-works checks and
   anything else true of the start take `"weight": 0`. The start is run on every check that carries weight, and a
@@ -64,6 +68,8 @@ SAME_READING = ("{name} reads the same on the start and the reference ({value}):
                 "measures nothing the change moves; read what the change moves (its field, select, play or window), "
                 "never a looser threshold")
 MARGIN = 0.25  # a calibrated threshold whose start measured nothing: the reference's value, this share toward the start
+FRAGILE = 0.001  # a start-relative line whose start and reference differ by at most this share of the larger is noise
+FRAGILE_LINE = "fragile line"  # a reason: such a probe (fragile_lines)
 
 
 class Uncalibrated(Exception):
@@ -165,6 +171,28 @@ def noop_score(task, start, judged=None):
     return (round(sum(weights[n] for n in names) / total, 3) if total else 0.0), names, unscored
 
 
+
+def fragile_lines(task, reference, skip=()):
+    """A reason for each required probe whose threshold is relative to the start (calibrate, start_times, start_plus)
+    and whose start and reference measures differ by at most FRAGILE of the larger: the line sits inside the engine's
+    own noise, so a correct build can land on either side of it. A line part of the way from the start to the
+    reference is fair, with no number in the instruction, whenever the two sides stand clearly apart."""
+    measured = reference.get("probes") or {}
+    why = []
+    for _, c in tasks.checks(task):
+        if c["kind"] != "probe" or not c.get("required", True) or c["name"] in skip or tasks.relative(c) is None:
+            continue
+        found = measured.get(c["name"]) or {}
+        start, ref = found.get("start"), found.get("value")
+        if not all(isinstance(v, int | float) and not isinstance(v, bool) for v in (start, ref)):
+            continue
+        if abs(ref - start) <= FRAGILE * max(abs(ref), abs(start), 1e-9):
+            why.append(f"{FRAGILE_LINE} in {c['name']}: the start measures {probes.fmt(start)} and the reference "
+                       f"{probes.fmt(ref)}, under {FRAGILE:.1%} apart, so the line between them is noise: measure "
+                       "something the change moves clearly, or state the number in the instruction")
+    return why
+
+
 def verdict(task, reference, start, judged=None):
     """(valid, why, notes) from the reference's and the start's check rows ({"checks": [{name, kind, passed,
     detail}]}). `reference` None: a start-only check. `judged`: the writer's scores of the start on its `judge` checks
@@ -221,6 +249,8 @@ def verdict(task, reference, start, judged=None):
             if all(isinstance(v, int | float) and not isinstance(v, bool) for v in (a, b)) and same(a, b):
                 why.append(SAME_READING.format(name=name, value=probes.fmt(a)))
                 flat.add(name)
+    if reference is not None:  # a start-relative line inside the engine's noise
+        why.extend(fragile_lines(task, reference, skip=told | flat))
     why.extend(f"{n} is a required code_judge: a model reads the change in the Lab and no check here can, so make it "
                "\"required\": false (code review is a quality check)" for n, (_, c) in every.items()
                if c["kind"] == "code_judge" and c.get("required", True))
