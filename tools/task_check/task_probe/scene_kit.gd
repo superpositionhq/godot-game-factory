@@ -123,7 +123,8 @@ static func in_view(cam: Camera3D, p: Vector3) -> bool:
 static func shapes(n: Node) -> Array:
 	## a node's collision shapes (every enabled CollisionShape3D of a physics body at or below it; areas aside), each
 	## {c, x, y, z, r}: a box, a segment (a capsule) or a point (a sphere) swept by a radius; a cylinder, convex,
-	## concave or height map shape as its box; an endless plane left out
+	## concave or height map shape as its box; an endless plane left out. A node with none: each shown drawn part's box,
+	## turned with it
 	var out: Array = []
 	for p in Find.parts(n, true):
 		if not (p is CollisionShape3D) or (p as CollisionShape3D).disabled or (p as CollisionShape3D).shape == null:
@@ -158,6 +159,18 @@ static func shapes(n: Node) -> Array:
 			var local := mesh.get_aabb()
 			row = oriented(xf, local.get_center(), local.size / 2.0)
 			row["r"] = 0.0
+		out.append(row)
+	if not out.is_empty():
+		return out
+	# none: each drawn part by its own box, turned with it (a node the game makes solid by its own code)
+	for p in Find.parts(n, false):
+		if not (p is GeometryInstance3D) or Find.is_own(p):
+			continue
+		var local := (p as GeometryInstance3D).get_aabb()
+		if local.size == Vector3.ZERO:
+			continue
+		var row := oriented((p as Node3D).global_transform, local.get_center(), local.size / 2.0)
+		row["r"] = 0.0
 		out.append(row)
 	return out
 
