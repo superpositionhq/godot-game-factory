@@ -51,6 +51,7 @@ var _shot_names: Array[String] = []
 var _log: FileAccess
 
 var _active := false
+var _round_seed := -1  # a round's seed (_seed_round); -1: none
 var _started := false
 var _done := false
 var _counted := false  # this frame is one of the play's clock (not one of a wait or of a scene change)
@@ -102,11 +103,26 @@ func _init() -> void:
 	else:
 		_spec = parsed
 		_out = Find.text(_spec, "out")
+		_seed_round()
 		# a play that runs after others starts on what they saved (the spec's `keep_saves`); any other starts clean
 		if Find.flag(_spec, "keep_saves"):
 			_kept = "the saved data is kept: the play runs after the plays that left it"
 		else:
 			_kept = _forget_saves()
+
+
+func _seed_round() -> void:
+	## a round of a play with hidden seeded rounds (its inputs' {"t": 0, "seed": n} row; tools/task_rounds.py): the
+	## game's global random (randi, randf, randf_range, pick_random, shuffle) seeded with the round's seed before any
+	## other script runs; the row sends nothing to the game. A RandomNumberGenerator the game makes keeps its own seed.
+	var rows: Variant = _spec.get("inputs")
+	if not (rows is Array):
+		return
+	for row: Variant in rows:
+		if row is Dictionary and Find.has_num(row, "seed"):
+			_round_seed = clampi(int(Find.num(row, "seed")), 0, 2147483647)
+			seed(_round_seed)
+			return
 
 
 func _ready() -> void:
@@ -594,6 +610,8 @@ func _finish(reason: String, quit: bool = true) -> void:
 		"inputs_missed": _inputs.missed if _inputs != null else [], "screenshots": _shot_names, "track": _track,
 		"camera": _camera_rows,
 	}
+	if _round_seed >= 0:
+		result["seed"] = _round_seed  # the round's seed, as seeded
 	if _queries.size() > 0:
 		result["measures"] = _measures
 	if _errors.size() > 0:
