@@ -712,6 +712,11 @@ control <path>`, `inputs: no device for <path>`), never a stop. An input that di
   (`(elapsed - sent) / over` of it, `sent` the clock when the row was sent, less what was sent), until all of it was. The event's position is the cursor's,
   which doesn't move. Played headless at 960x540, a move of [300, 0] over 1 s reads 300 summed in the game's `_input`
   over 30 events, 150 half way.
+- Touch options (Lab game grader 1.50.3): a tap or drag that names a widget may carry
+  `"optional": true` (no miss if no visible widget matches) or `"disabled": true`
+  (a shown disabled button is treated as reached, doing nothing). Each option excuses only
+  that reason, for its own input time and widget. Covered controls, ambiguous matches,
+  invalid fingers and other misses remain failures. Unmarked touches retain their behaviour.
 - tap, drag: `{"t": 2.0, "tap": [0.5, 0.25], "finger": 1, "hold": 0.5}`, `{"t": 3.0, "drag": [{"widget":
   "MoveStick"}, [0.2, 0.6]], "finger": 0, "over": 0.3, "hold": 2.0}` (the checker writes `finger`, 0 when unset;
   `hold` and `over` only when set, the probe holding each to 0-1200 s, `PLAY_SECONDS`; `_touch`, `_move_touch`). The spots are resolved when the finger goes down: a
