@@ -341,7 +341,9 @@ thing instead of removing it still pass? If not, move the probe to what the play
       yaw in degrees (pitch -89 to 89, a negative one looks down), once: a camera rig that sets its own rotation
       every frame turns it back, so place the player with `teleport_to` and `face` where that matters;
     - a touch: `{"t": 1.0, "tap": [0.5, 0.6]}` or `{"t": 2.0, "drag": [{"widget": "MoveStick"}, [0.2, 0.6]], "over":
-      0.3, "hold": 2.0}`, a finger on the screen (section 1.3);
+      0.3, "hold": 2.0}`, a finger on the screen (section 1.3). Since Lab game grader 1.50.3 a tap or a drag on a
+      widget may say `"optional": true` or `"disabled": true` as a click may, with the same meaning and limits: each
+      excuses only its own miss (no shown Control matches it; its button shown but disabled), only on a widget;
     - a stage of a contact: `pin` (an object held ahead of the player or at a point), `damage` (a hit through the
       game's `take_damage`), `set` (a property written), section 1.4.
 
