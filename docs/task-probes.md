@@ -341,7 +341,9 @@ thing instead of removing it still pass? If not, move the probe to what the play
       yaw in degrees (pitch -89 to 89, a negative one looks down), once: a camera rig that sets its own rotation
       every frame turns it back, so place the player with `teleport_to` and `face` where that matters;
     - a touch: `{"t": 1.0, "tap": [0.5, 0.6]}` or `{"t": 2.0, "drag": [{"widget": "MoveStick"}, [0.2, 0.6]], "over":
-      0.3, "hold": 2.0}`, a finger on the screen (section 1.3);
+      0.3, "hold": 2.0}`, a finger on the screen (section 1.3). Since Lab game grader 1.50.3 a tap or a drag on a
+      widget may say `"optional": true` or `"disabled": true` as a click may, with the same meaning and limits: each
+      excuses only its own miss (no shown Control matches it; its button shown but disabled), only on a widget;
     - a stage of a contact: `pin` (an object held ahead of the player or at a point), `damage` (a hit through the
       game's `take_damage`), `set` (a property written), section 1.4.
 
@@ -1261,6 +1263,12 @@ stays for a widget's own state (a bar's percent, a picture).
   down); `signature` (whether what the select shows updates, below); `number` and `clock` (the number or time it
   shows, below). `of` combines the elements, as for widgets: `"field": "text", "match": ..., "of": "any"` is 1 when
   some element shows matching text, `"of": "count"` how many do.
+- Words split across labels inside a `rect` (a name over its score, `ADA` and `1200`, or a key and its action drawn
+  apart): a `text` measure whose `select` has a `rect` also matches the text elements drawn wholly inside the rect
+  joined in reading order (top to bottom, then left to right, one space) when no element alone matches, read as one
+  element that matched, so `"match": "^ADA 1200$"` passes on the two labels (as the Lab's game grader 1.49.0). Nothing
+  outside the rect is joined, and an element with no size is never joined: draw the rect around the one panel, or over
+  the whole frame to read all the visible text at once. A select without a `rect` joins nothing.
 - Whether a readout updates: `"field": "signature"` is one value a sample for everything the `select` picks: each
   element's `kind`, `text` and rectangle (`x`, `y`, `w`, `h` rounded to 0.002 of the frame), taken as a set, and how
   many matched. It is 0 when the select picks nothing, otherwise a number that means nothing but itself; names and

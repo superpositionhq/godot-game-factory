@@ -354,6 +354,25 @@ class TaskErrors(unittest.TestCase):
         self.assertEqual(rows[0]["gate"]["staged"], [{"t": 2, "widget": "Begin", "click": True}])
         self.assertEqual(verdict.noop_score(task, {"checks": rows})[0], 0.0)
 
+    def test_a_marked_touch_is_excused_only_for_its_own_reason(self):
+        """(Lab game grader 1.50.3) a tap or drag on a widget may be `optional` (no shown Control matches it) or
+        `disabled` (its button shown but disabled), as a click may; each excuses its own why alone, and an unmarked
+        touch at the same time and widget keeps the miss."""
+        absent = {"t": 1.5, "kind": "tap", "target": "Confirm", "why": "no visible widget matches 'Confirm'"}
+        off = {**absent, "why": "shown but disabled"}
+        drag = {"t": 2.0, "kind": "drag", "target": "Stick", "why": "no visible widget matches 'Stick'"}
+        marked = {"inputs": [{"t": 1.5, "tap": {"widget": "Confirm"}, "optional": True},
+                             {"t": 2.0, "drag": [{"widget": "Stick"}, [0.5, 0.5]], "optional": True}]}
+        self.assertEqual(check.missed({"inputs_missed": [absent, drag]}, marked), [])
+        self.assertEqual(check.missed({"inputs_missed": [off]}, marked), [off], "optional never excuses disabled")
+        disabled = {"inputs": [{"t": 1.5, "tap": {"widget": "Confirm"}, "disabled": True}]}
+        self.assertEqual(check.missed({"inputs_missed": [off]}, disabled), [])
+        self.assertEqual(check.missed({"inputs_missed": [absent]}, disabled), [absent])
+        plain = {"inputs": [{"t": 1.5, "tap": {"widget": "Confirm"}}]}
+        self.assertEqual(check.missed({"inputs_missed": [absent]}, plain), [absent], "unmarked, as before")
+        both = {"inputs": [*marked["inputs"], {"t": 1.5, "tap": {"widget": "Confirm"}, "finger": 1}]}
+        self.assertEqual(check.missed({"inputs_missed": [absent]}, both), [absent])
+
     def test_an_optional_click_that_found_nothing_to_press_is_no_miss_and_any_other_miss_still_is(self):
         """A click on what a game shows only sometimes (`optional`): when no shown Control matches it, the play went
         on and nothing missed; a click that isn't optional, or an optional one whose Control took no press, missed."""

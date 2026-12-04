@@ -1824,6 +1824,19 @@
       "additionalProperties": false,
       "description": "A finger put down at the first spot of `drag`, moved through the others evenly over `over` seconds (at once\nwithout it), kept at the last for `hold` seconds, then lifted: a swipe, a slider, a virtual stick pushed over and\nheld there. `finger` as a tap's; two drags of different fingers at the same time are a pinch. One finger's touches\nare at least 0.1 s apart, from one's lift to the next one's start. A drag with a spot whose widget isn't on screen\nis a miss the play reports.",
       "properties": {
+        "disabled": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disabled"
+        },
         "drag": {
           "items": {
             "anyOf": [
@@ -1874,6 +1887,19 @@
           ],
           "default": null,
           "title": "Hold"
+        },
+        "optional": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Optional"
         },
         "over": {
           "anyOf": [
@@ -5603,6 +5629,19 @@
       "additionalProperties": false,
       "description": "A finger put down at `tap` (a viewport point in fractions, y down from the top, or `{\"widget\": name}`: that\nwidget's centre) and lifted: the next frame, or after `hold` seconds (a long press, a button held). `finger`: which\nfinger (0-9, 0 unless said); taps and drags of different fingers may overlap in time (two thumbs). A tap whose\nwidget isn't on screen is a miss the play reports.",
       "properties": {
+        "disabled": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disabled"
+        },
         "finger": {
           "anyOf": [
             {
@@ -5630,6 +5669,19 @@
           ],
           "default": null,
           "title": "Hold"
+        },
+        "optional": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Optional"
         },
         "t": {
           "maximum": 1200,

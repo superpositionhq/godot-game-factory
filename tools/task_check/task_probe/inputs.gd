@@ -817,6 +817,12 @@ func _touch(row: Dictionary, elapsed: float, again: bool = false) -> void:
 			return
 	var points: Array[Vector2] = []
 	for spot: Variant in spots:
+		if row.get("disabled") == true and spot is Dictionary:
+			var off: Array = UiScan.disabled_button(_spot_name(spot))
+			if not off.is_empty() and not UiScan.clipped_out(off[0] as Control):
+				var over := _over(off[0] as Control)
+				_miss(row, kind, _spot_name(spot), COVERED if over != "" else "shown but disabled")
+				return
 		var at: Variant = _spot(spot)
 		if at == null:
 			_miss_touch(row, kind, _spot_name(spot), _no_spot(spot))

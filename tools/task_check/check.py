@@ -589,6 +589,9 @@ SCROLLED_OUT = "scrolled out of its container's view"
 # goes to that), and of a shot whose event never came (kind shot_when, `_never`): misses no mark excuses; a test holds
 # the probe's words alike
 COVERED = "covered by another control"
+# the start of the why of a tap or a drag whose widget no shown Control matches (`_no_spot`): what an `optional` touch
+# excuses (Lab game grader 1.50.3)
+NO_WIDGET = "no visible widget matches"
 NEVER = probes.NEVER
 
 
@@ -612,8 +615,21 @@ def missed(probe, play=None):
               if isinstance(i, dict) and i.get("click") and (i.get("optional") is True or i.get("disabled") is True)
               and isinstance(i.get("t"), int | float) and isinstance(i.get("widget"), str)]
 
+    # (Lab game grader 1.50.3) a tap's or a drag's own marks, on each widget it is put on
+    touches = [("tap" if "tap" in i else "drag", float(i["t"]), s["widget"],
+                i.get("optional") is True, i.get("disabled") is True)
+               for i in play.get("inputs") or [] if isinstance(i, dict) and ("tap" in i or "drag" in i)
+               and isinstance(i.get("t"), int | float)
+               for s in ([i["tap"]] if "tap" in i else i["drag"] if isinstance(i["drag"], list) else [])
+               if isinstance(s, dict) and isinstance(s.get("widget"), str)]
+
     def excused(r):
         why = r.get("why") if isinstance(r.get("why"), str) else ""
+        if r.get("kind") in ("tap", "drag") and isinstance(r.get("t"), int | float):
+            same = [(optional, disabled) for k, t, w, optional, disabled in touches
+                    if k == r["kind"] and w == r.get("target") and abs(float(r["t"]) - t) < 1e-6]
+            return bool(same) and all((optional and why.startswith(NO_WIDGET)) or (disabled and DISABLED in why)
+                                      for optional, disabled in same)
         return r.get("kind") == "click" and isinstance(r.get("t"), int | float) and any(
             abs(float(r["t"]) - t) < 1e-6 and r.get("target") == widget
             and ((optional and why == NO_CONTROL) or (disabled and DISABLED in why))
