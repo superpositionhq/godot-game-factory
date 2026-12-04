@@ -866,6 +866,12 @@ loosen it or its wording to get a pass (no "wording may vary" against an instruc
 rubric item keeps the instruction's words, and a check eased until the reference passes no longer asks what the
 instruction asks ([docs/task-check.md](../../docs/task-check.md), "VALID and INVALID").
 
+### Scene measure pilot restriction
+
+Do not use the new `frame`, `sight`, `clearance`, `overlap`, `spacing`, `coverage` or `silhouette` measures
+for ordinary tasks. They are reserved for Researcher pilot tasks until WP8 adds calibrated content-review
+support. Continue using the existing measures for scene tasks.
+
 ### The no-op and the oracle, on your own machine
 
 Before any agent gets a task, the Lab runs two scripted cases of it, and the task check runs both on your machine by
