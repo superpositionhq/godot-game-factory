@@ -471,8 +471,22 @@ func _key(code: Key, down: bool, side: KeyLocation = KEY_LOCATION_UNSPECIFIED) -
 	_parse(event)
 
 
+func acting(elapsed: float) -> bool:
+	## (Lab game grader 1.52.0) whether the play is acting on the game now: a control held, an input sent in the frame
+	## before, a finger down, a mouse move or a click under way, the player or an object held in place (a track's input)
+	if sent != _sent_seen:
+		_acted_frame = Engine.get_physics_frames()
+	_sent_seen = sent
+	return _acted_frame == Engine.get_physics_frames() or not _down.is_empty() or _buttons != 0 or not _touching.is_empty() or not _moves.is_empty() \
+		or not _clicks.is_empty() or not _pins.is_empty() or elapsed < _hold_until
+
+
 func _control(path: String, value: float, is_axis: bool) -> void:
 	## a control's value: a key or a button pressed or released, or an axis set
+	if value != 0.0:
+		_down[path.to_lower()] = true
+	else:
+		_down.erase(path.to_lower())
 	if touch_play and path.to_lower() == BACK:
 		# a phone has no Escape key: in a mobile game's play the control is the phone's back button, sent as it
 		# reaches a game: the window's request (which quits a game that left quit_on_go_back on, as on a phone), its
