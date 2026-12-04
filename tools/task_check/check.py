@@ -51,7 +51,7 @@ from pathlib import Path
 
 import task_rubric  # tools/task_rubric.py (the checker runs with tools/ on its path)
 
-from . import FORMAT, godot, judges, probes, seeds, seen, tasks, verdict
+from . import FORMAT, godot, judges, probes, seeds, seen, sessions, tasks, verdict
 
 DRIVE = [{"t": 1.0, "key": "<Keyboard>/w", "press": True}, {"t": 6.0, "key": "<Keyboard>/w", "press": False},
          {"t": 6.0, "key": "<Keyboard>/d", "press": True}, {"t": 8.0, "key": "<Keyboard>/d", "press": False},
@@ -101,6 +101,30 @@ def own_play(play, project):
 
 def fatal(log):
     return bool(re.search(godot.FATAL, log or ""))
+
+
+def session_unclean(played):
+    """Why a played task play's first session (a continuing play's: Played.session) didn't end cleanly, or None."""
+    found = getattr(played, "session", None)
+    if not found or found["clean"]:
+        return None
+    return f"its first session (play {found['play']}) did not end cleanly ({found['text']}), so the game never quit " \
+           "as a player's game does and nothing it should have saved can be trusted"
+
+
+def session_empty(played):
+    """Why a played task play's first session left nothing to load (no file in the game's save folder after it, or
+    none to carry from the start's), or why a play whose save files were to be made unreadable found none; or None."""
+    found = getattr(played, "session", None)
+    if found and found["clean"] and found.get("carried") == []:
+        return f"its first session (play {found['play']}) left no file in the game's save folder, so the game had " \
+               "no older save to load"
+    if found and found["clean"] and found.get("saved") == []:
+        return f"its first session (play {found['play']}) left no file in the game's save folder, so the " \
+               "relaunched game had nothing to load"
+    if getattr(played, "stage", None) == "unreadable" and getattr(played, "staged", None) == []:
+        return "the game's save folder held no save file when the play began, so none was made unreadable"
+    return None
 
 
 def failed(build):
@@ -243,6 +267,12 @@ class Side:
         # what the writer answered for seen checks (seen.kept), set by the task check; None: no answer is read here (a
         # task try), so seen checks are not asked
         self.answers = None
+        # the probe's flag on the game's command line, as every play had it before: only for a game whose start's own
+        # files name it (seeds.names_flag, set by the task check); every other play is handed its spec in the
+        # environment alone (godot.SPEC_ENV)
+        self.flag = True
+        self.start_side = None  # the start's Side, for a play whose first sessions are the start's (first_on_start)
+        self.start_saved = {}  # a task play's name -> (the save state its sessions left on this side, their session)
 
     # -- the build ---------------------------------------------------------------------------------------------------
 
@@ -289,22 +319,24 @@ class Side:
             (folder / f).write_bytes(data)
 
     def _play(self, name, seconds, shots, inputs=None, play=None, queries=None, every=None, waits=0.0, again=False,
-              packaged=False):
+              packaged=False, keeps=None, **host):
         """A play, once per name, on the scene and args `play` (a task play, or None for the checker's own) opens;
         `waits`: the real seconds its waits add (a task play's), which its timeout gets on top; a long play gets at
         its own seconds and PLAY_MARGIN, as the Lab's grader gives it, or `--timeout` when that was given. A task play that names `after` starts on the saved data of the plays
         before it; every other play starts clean (the probe clears the copy's saved data). `again`: played once more for the saved data it leaves; its checks keep reading
-        its first play, its files are kept as <name>_again, and what differed from the first is noted (replay_note)."""
+        its first play, its files are kept as <name>_again, and what differed from the first is noted (replay_note).
+        `keeps`: whether it starts on the saved data there (None: when it names `after`); `host`: the play's session
+        fields (godot.Project.play's session, take_saves, saves, stage)."""
         if name not in self.played or again:
-            keeps = bool(play and play.get("after"))
+            keeps = bool(play and play.get("after")) if keeps is None else keeps
             self.log(f"  {self.name}: playing {name} " + ("again " if again else "")
                      + f"({seconds} s" + (f", {waits:g} s waiting" if waits else "") + ")")
             scene, args = tasks.place(self.task, play)
             before, self.saves = self.saves, []  # a play that raises leaves no saves known
             found = self.project.play(seconds, shots, play_timeout(seconds, self.timeout) + math.ceil(waits),
                                       scene=scene, inputs=inputs, queries=queries, args=args, every=every,
-                                      player=self.player, keep_saves=keeps,
-                                      **({"packaged": True} if packaged else {}))
+                                      player=self.player, keep_saves=keeps, **({"flag": False} if not self.flag else {}),
+                                      **({"packaged": True} if packaged else {}), **host)
             self.saves = before + [name] if keeps else [name]
             waited = getattr(found, "waited", 0.0)
             ended = found.probe.get("ended") if isinstance(found.probe, dict) else None
@@ -457,7 +489,49 @@ class Side:
         if before and self.saves != [f"play_{n}" for n in before]:
             for n in before:  # from the first, which starts clean: each on what those before it left
                 self._run(named[n], again=f"play_{n}" in self.played)
+        if play.get("continues") or play.get("saves"):
+            return self._session_play(play)
         return self._run(play)
+
+    def _session_play(self, play):
+        """Task play `play` after its first sessions when it `continues` one (docs/task-probes.md 1.1, "Sessions"):
+        the save folder cleared, the earliest played on it, each later one launched on what the one before left, each
+        quitting as a closed window quits; or on the start's save state (`first_on_start`, on any side but the start);
+        and its save files staged (`saves`). Its Played carries `session` (the session it continues: unclean when any
+        of them did not end cleanly, the earliest such named) and `stage`."""
+        name, session, carried = f"play_{play['name']}", None, None
+        if play.get("first_on_start") and play.get("continues") and self.start_side not in (None, self):
+            saves, found = self.start_side.start_saves(play)
+            session, carried = {**found, "play": f"{found['play']} on the start", "carried": sorted(saves)}, saves
+        elif play.get("continues"):
+            chain = sessions.session_chain(tasks.task_plays(self.task), play["name"])
+            unclean = None
+            for i, first in enumerate(chain):
+                last = i == len(chain) - 1
+                label = f"{name}-first" if last else f"{name}-first-{len(chain) - i}"
+                ended = self._run(first, name=label, shots=1, queries=False, keeps=i > 0, session=i == 0,
+                                  take_saves=bool(last and play.get("first_on_start")))
+                clean = sessions.clean(ended) and not fatal(ended.log)
+                said = {"play": first["name"], "clean": clean,
+                        "text": "" if clean else "the game crashed" if fatal(ended.log) else sessions.ended_text(ended),
+                        "saved": ended.saved}
+                unclean = unclean or (None if clean else said)
+                if last:
+                    session = said if unclean is None else {**said, "clean": False, "play": unclean["play"],
+                                                            "text": unclean["text"]}
+                    if play.get("first_on_start"):  # the start's own: the save state its sessions left
+                        self.start_saved[play["name"]] = (ended.saves or {}, session)
+        found = self._run(play, keeps=bool(play.get("after") or play.get("continues")), saves=carried,
+                          stage=play.get("saves"))
+        found.session, found.stage = session, play.get("saves")
+        return found
+
+    def start_saves(self, play):
+        """(the save state task play `play`'s sessions left on this side, the start's, and their session), played here
+        once."""
+        if play["name"] not in self.start_saved:
+            self._session_play(play)
+        return self.start_saved[play["name"]]
 
     def replayed(self, play):
         """What to say in the detail of a check that reads task play `play`: the plays of its chain that, played again
@@ -467,12 +541,15 @@ class Side:
         notes = [self.replays[f"play_{n}"] for n in tasks.chain(self.task, play["name"]) if f"play_{n}" in self.replays]
         return "; note: " + "; ".join(notes) if notes else ""
 
-    def _run(self, play, again=False):
-        name = play["name"]
-        queries = probes.query_file(self.plan.get(name, []), play["every"])
-        shots = judges.play_shots(self.task).get(name, 2)  # as the grader plays it: a judge showing it asks more
-        return self._play(f"play_{name}", play["seconds"], shots, play["inputs"] or None, play=play, queries=queries,
-                          every=play["every"], waits=tasks.waited(play), again=again)
+    def _run(self, play, again=False, name=None, shots=None, queries=True, **host):
+        """Task play `play` played (once per name: `name`, else play_<its name>); a first session's `shots` and
+        `queries` (False: none) are its own, `host` _play's."""
+        own = play["name"]
+        found = probes.query_file(self.plan.get(own, []), play["every"]) if queries else None
+        if shots is None:
+            shots = judges.play_shots(self.task).get(own, 2)  # as the grader plays it: a judge showing it asks more
+        return self._play(name or f"play_{own}", play["seconds"], shots, play["inputs"] or None, play=play,
+                          queries=found, every=play["every"], waits=tasks.waited(play), again=again, **host)
 
     def boots(self):
         """The boot plays this task's checks run (seconds): its boot checks, and 60 s for a log_absent check."""
@@ -678,7 +755,12 @@ class Grade:
             broken, said = landed
             return False, f"{TASK_ERROR}: {check['describe']} | {broken}" if broken else f"{check['describe']} | {said}"
         passed = value is not None and verdict.passes(value, check["expect"]["op"], limit)
-        return passed, verdict.describe(check, value, limit, start, fix, why)
+        empty = None if isinstance(check["play"], str) or not self.side.built() else \
+            session_empty(self.side.probe_play(check["play"]))
+        if self.mode == "reference" and empty and self.side is self.reference and not passed:
+            return False, f"{TASK_ERROR}: {check['describe']} | in the reference's play {check['play']['name']}, {empty}"
+        return passed, verdict.describe(check, value, limit, start, fix, why) + (f"; {empty}" if empty and not passed
+                                                                                 else "")
 
     def unreadable(self, check, limit):
         """Why no version of the game can pass probe `check`, or None: its select (objects, widgets, components, ui) reads
@@ -709,7 +791,21 @@ class Grade:
         whose button is shown but disabled, is no miss (missed)."""
         if isinstance(play, str) or not self.side.built():
             return None
-        rows = missed(self.side.probe_play(play).probe, play)
+        mine = self.side.probe_play(play)
+        unclean = session_unclean(mine)
+        if unclean:  # a continuing play's first session (docs/task-probes.md 1.1, "Sessions")
+            ref = self.reference
+            theirs = None
+            if ref is not None and ref.built() and ref is not self.side:
+                played = ref.cached(play)
+                theirs = session_unclean(played) or session_empty(played) if played is not None else None
+            elif ref is self.side:
+                theirs = unclean
+            if theirs:
+                return (f"in the reference's play {play['name']}, {theirs}: the task's own fix carries nothing over to "
+                        "the next session"), None
+            return None, f"the play's {unclean.removeprefix('its ')}"
+        rows = missed(mine.probe, play)
         if not rows:
             return None
         ref = self.reference
@@ -1094,6 +1190,9 @@ def check_task(repo, task, raw, scratch, out_dir, keep=False, direct=False, time
             sides[side] = Side(side, project, task, timeout, build_timeout, evidence, log)
             sides[side].answers = held
             result[side] = {"commit": sha, **info}
+        flag = seeds.names_flag(repo, shas["start"])  # (an older game's drop-ins read the probe's flag: it keeps it)
+        for side in sides.values():
+            side.flag, side.start_side = flag, sides["start"]
         start, reference = sides["start"], sides.get("reference")  # a judge's route is read from each side's own copy:
         # the graded copy, the start's as the no-op and the reference's as the oracle, as the Lab reads it
         build = tasks.fails_at_start(task)

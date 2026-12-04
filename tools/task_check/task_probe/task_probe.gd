@@ -1,9 +1,10 @@
 extends Node
 ## The task checker's probe (godot-game-factory tools/task_check): a timed, scripted play of the game for a task check.
-## The game is started with the user arguments `-- -taskProbe <spec file>` (contract section 5): the frame at the
-## spec's exact size, `shots` screenshots evenly over `seconds` of play time, the scripted inputs at their times, the
-## player's position and the camera every `every` seconds, the spec's queries sampled with them, then probe.json in
-## `out` and a clean exit. Without -taskProbe it does nothing.
+## The game is started with the spec file's path in the environment variable PLAY_SPEC_FILE, which the probe clears
+## before any other script runs (an older game: with the user arguments `-- -taskProbe <spec file>`; contract section
+## 5): the frame at the spec's exact size, `shots` screenshots evenly over `seconds` of play time, the scripted inputs
+## at their times, the player's position and the camera every `every` seconds, the spec's queries sampled with them,
+## then probe.json in `out` and a clean exit. Without either it does nothing.
 ##
 ## The play's clock is frames at a fixed rate (30 a second; the game is started with --fixed-fps 30): every frame is
 ## 1/30 s of play, however fast the machine renders, and it counts whether or not the game pauses itself. It starts
@@ -18,6 +19,7 @@ const SPEC_FORMAT := "godot-probe-play/1"
 const QUERIES_FORMAT := "game-probe-queries/1"
 const RESULT_FORMAT := "godot-probe/1"
 const FLAG := "-taskprobe"
+const SPEC_ENV := "PLAY_SPEC_FILE"  # the spec file's path, cleared once read: the game's own scripts never see it
 const PLAY_END := "TaskProbe: the play's time is up; what follows is the game closing"
 const MAX_QUERIES := 256
 const MAX_ERRORS := 50
@@ -78,19 +80,23 @@ var _pending_frames: Array = []  # [query, sample]
 
 func _init() -> void:
 	# at the earliest moment a script runs: the saved data is cleared before any other autoload reads it
-	var args := OS.get_cmdline_user_args()
-	var at := -1
-	for i in args.size():
-		if args[i].to_lower() == FLAG:
-			at = i
-			break
-	if at < 0:
-		return
+	var file := OS.get_environment(SPEC_ENV)
+	OS.unset_environment(SPEC_ENV)
+	if file == "":
+		var args := OS.get_cmdline_user_args()
+		var at := -1
+		for i in args.size():
+			if args[i].to_lower() == FLAG:
+				at = i
+				break
+		if at < 0:
+			return
+		_active = true
+		if at + 1 >= args.size():
+			_refused = "no file is named"
+			return
+		file = args[at + 1]
 	_active = true
-	if at + 1 >= args.size():
-		_refused = "no file is named"
-		return
-	var file := args[at + 1]
 	if not FileAccess.file_exists(file):
 		_refused = "%s couldn't be read: no such file" % file
 		return

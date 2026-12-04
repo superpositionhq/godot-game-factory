@@ -614,6 +614,13 @@ looks up and a positive yaw turns left.
 - **A first launch may say `"fresh": true`, never beside `after`.** Every play without `after` already starts with
   the game's saved data cleared; `fresh` says so for a play the instruction sets on a first launch, so a reader sees
   the play's start without knowing the checker. A play starts either clean or on what others saved, never both.
+- **What the game keeps across a quit is checked across a quit.** An ask about a best score, saved settings, a
+  checkpoint or a save slot that survives closing the game is checked by a play that `continues` the play that makes
+  it: `{"name": "second_day", "seconds": 8, "continues": "first_day"}` (docs/task-probes.md 1.1, "Sessions"). The
+  game is quit as a closed window quits and started again, never a scene reloaded, so a value kept in memory alone
+  fails. The first session's inputs include whatever the player does to save (a menu's Save) when the game saves only
+  then. An ask about loading an older version's save names `"first_on_start": true`; an ask about a broken or
+  locked save stages it with `"saves": "unreadable"` or `"unwritable"`. A play that continues one never names `after`.
 - **A play keeps its own preconditions true.** No input on the frame the game resets a state (a key at a
   scenario's, a scene's or a shift's start lands while it resets: send it a few seconds in). A teleport moves the
   player alone: never teleport past what the game moves with the player or holds it to (a carried object, a tether,
@@ -1277,6 +1284,7 @@ task's solution.
 | A click on words that aren't a button's names words shown in one place only | the click is made on the one place that reads them, and words shown twice are a miss |
 | A click is marked `disabled` only where the instruction says its control must be disabled | a click on a disabled button does nothing, and the miss says the play's control was not usable |
 | A first-launch play may say `"fresh": true`, never with `after` | it states the clean start every play without `after` has |
+| What must survive a quit is read by a play that `continues` the play that makes it, never by `after` alone | only a quit and a start again tells a save from a value kept in memory |
 | A click or a tap on a control only its lists hide scrolls them and lands: never script scrolling for it; a control hidden any other way (a container that clips without scrolling, a list that can't show it), and a drag's control out of view, is a miss whatever `optional` or `disabled` say | a player scrolls a list to what they want, but can't press what nothing brings into view; scripted scrolling is guessed timing another build's layout breaks |
 | A control under a dialog, popup or overlay is never clicked or tapped: close it first with the player's own input | the press goes to what is over the control, as a player's would, whatever `optional` or `disabled` say |
 | A window whose moment the game decides is tied to it with `since`; a judge's or a `seen` picture of such a moment is taken with `when` | a fixed second misses an event a build or a machine reaches a little later, and a picture taken early shows nothing to judge |

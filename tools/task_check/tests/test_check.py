@@ -1005,7 +1005,7 @@ class FakeMachine:
     def __init__(self, editor="C:/root/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe", answer=None, code=0):
         self.editor, self.answer, self.code, self.jobs = Path(editor), answer, code, []
 
-    def job(self, label, argv, cwd, timeout, gpu=False):
+    def job(self, label, argv, cwd, timeout, gpu=False, env=None):
         argv = [str(a) for a in argv]
         self.jobs.append({"label": label, "argv": argv, "cwd": Path(cwd), "timeout": timeout, "gpu": gpu})
         output = self.answer(argv, Path(cwd)) if self.answer else ""

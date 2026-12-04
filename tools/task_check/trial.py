@@ -376,6 +376,9 @@ def try_task(repo, task, raw, scratch, out_dir, agent, exe, runs=1, model=None, 
             sides[label], machines[label] = side(label, scratch / label, task, direct, timeout, build_timeout, evidence,
                                                  log)
         start, reference = sides["start"], sides["reference"]
+        flag = seeds.names_flag(repo, shas["commit"])  # (an older game's drop-ins read the probe's flag: it keeps it)
+        for found in sides.values():
+            found.flag, found.start_side = flag, start
         if not start.built() and tasks.fails_at_start(task) is None:
             return finish("ERROR", [f"the start doesn't build: {start.why_unbuilt()} (run task-check.py first)"])
         if not reference.built():
@@ -439,6 +442,7 @@ def try_task(repo, task, raw, scratch, out_dir, agent, exe, runs=1, model=None, 
                 for d in BUILT:  # (one the agent made a link goes as the link: seeds.remove never follows one)
                     seeds.remove(folder / d)
                 tried, _ = side(label, folder, task, direct, timeout, build_timeout, evidence, log)
+                tried.flag, tried.start_side = flag, start
                 grade = check.Grade(task, "reference", start, reference, thresholds, side=tried).run()
             except (seeds.WrongEngine, FileNotFoundError, RuntimeError) as exc:  # engine version or project changed
                 if isinstance(exc, godot.MachineError) and not isinstance(exc, godot.BuildStopped):

@@ -152,7 +152,7 @@ class Played(FakeProject):
         self.seed = seed
 
     def play(self, seconds, shots, timeout, scene=None, inputs=None, queries=None, args=(), every=None, player=None,
-             keep_saves=False):
+             keep_saves=False, **host):
         found = super().play(seconds, shots, timeout, scene, inputs, queries, args, every, player, keep_saves)
         for i in inputs or []:
             if "shot" in i:
