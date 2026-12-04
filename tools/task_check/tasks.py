@@ -15,8 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 REFS = ("tasks", "origin/tasks")  # where a game's tasks live (validate-game.py TASKS_REFS)
 STILL_WORKS = "still_works"  # the milestone of what a task must leave working (godot-write-tasks section 5)
+SCENE = ("frame", "sight", "clearance", "overlap", "spacing", "coverage", "silhouette")  # scene composition (Lab 1.52.0)
+
 SAMPLED = ("player", "camera", "objects", "widgets", "components", "pieces", "screen", "spawns", "audio", "ground",
-           "ui", "drawn", "render", "world")
+           "ui", "drawn", "render", "world", *SCENE)
 AUDIO_STARTED = ("started", "started_audible")  # counted per sample's interval, summed by default (as spawns)
 AUDIO_NAMED = ("sounds", "repeats")  # read from the names of the streams that started (probes._heard_names)
 WHOLE_SCREEN = [0.0, 0.0, 1.0, 1.0]
@@ -176,6 +178,25 @@ def measure(m):
         if kind == "drawn":
             out["near"] = near(out["near"]) if out.get("near") is not None else None
             out["line"] = line(out["line"]) if out.get("line") is not None else None
+        if kind in SCENE:  # (Lab game grader 1.52.0) scene composition
+            for k in ("select", "to"):
+                if out.get(k) is not None:
+                    out[k] = select(out[k])
+            if out.get("from") is not None:
+                out["from"] = point(out["from"])
+            if kind == "clearance":
+                out.setdefault("of", "min")
+            if kind == "overlap":
+                out["depth"] = float(out.get("depth", 0.02))
+            if kind == "coverage":
+                out["box"] = _floats(out["box"])
+                out["height"] = float(out["height"])
+                out["grid"] = int(out.get("grid", 6))
+                out["above"] = float(out["above"]) if out.get("above") is not None else None
+            if kind == "spacing":
+                out["box"] = _floats(out["box"]) if out.get("box") is not None else None
+                out["plane"] = ({"axis": out["plane"]["axis"], "at": float(out["plane"]["at"])}
+                                if out.get("plane") is not None else None)
     elif kind == "log":
         out.setdefault("field", "count")
     elif kind == "seen":  # read from a named shot (seen.py), not by the probe

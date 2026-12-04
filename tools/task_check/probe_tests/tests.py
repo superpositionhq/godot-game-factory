@@ -5,6 +5,8 @@ import math
 import re
 import struct
 
+import market
+
 SKIPPED = "SKIPPED"  # a check this machine can't make (Checks.skip)
 
 
@@ -1161,4 +1163,5 @@ PLAYS = {
     "typing": {"check": check_typing},
     "typing_drawn": {"check": check_typing, "spec": "typing", "rendered": True},
     "longest": {"check": check_longest, "timeout": 1800},
+    **market.plays(),  # the scene composition measures' acceptance (market.py)
 }

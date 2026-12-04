@@ -518,6 +518,33 @@ read <op> <value>[ in the play's first <within> s])` (`probes.NEVER`).
   follows is the game closing`) into the log before it tells the game it is closing, and a `log` probe and a
   `log_absent` check read the lines before it; a log without the line (the game quit by itself, crashed or was
   stopped) is read whole. A crash is looked for in the whole log (`check.fatal`), as before.
+- **frame**, **sight**, **shapes**, **coverage**, **silhouette** (Lab game grader 1.52.0, scene composition:
+  `queries/frame.gd`, `sight.gd`, `shapes.gd`, `coverage.gd`, `silhouette.gd`, their shared reads in
+  `scene_kit.gd`). The addon only reads the scene; the Lab's `game_grader/scene.py` (copied into the task check as
+  `scene.py`) works every field out of it. `frame` (a select): the game's `Camera3D` as `{at, forward, right, up,
+  tan: [x, y]}` (tangents of the half angles, `keep_aspect` honoured) or `ortho: [half width, half height]`; the
+  select's drawn boxes `[{c, x, y, z}]` (each shown `VisualInstance3D` but a light at or below a match: `get_aabb()`
+  under its global transform, a centre and three half-size axes); and of the boxes' lattice points (27 a box, at
+  -0.8, 0, 0.8 of each half axis) in view (`is_position_behind`, `unproject_position` inside the visible rect), at
+  most 512 evenly picked (`points`), how many a ray from the camera meets a physics body on the way (`blocked`;
+  areas never; the collision objects at or below the matches and the player excluded). `sight` (`from` a point, `to`
+  a select): of the target's lattice points (at most 512), how many a ray from the point meets a body on the way
+  (`rays`, `blocked`; the targets', the player's and a `from` object's bodies excluded). `shapes` (a select): each
+  match not under another match, `{id (its instance id), shapes}`, a shape for each enabled `CollisionShape3D` of a
+  body that isn't an `Area3D`, at or below it (hidden ones too): a box `{c, x, y, z, r: 0}`, a sphere a point swept
+  by its radius (times the largest scale), a capsule its segment (height / 2 - radius along local Y) swept by its
+  radius, any other shape its debug mesh's box; a `WorldBoundaryShape3D` is left out. `coverage` (`box` [x0, z0, x1,
+  z1], `height`, `grid` 2-16): `lux`, at each lattice point row by row, the light `scene_kit.light_at` reckons: for
+  each shown `Light3D` with energy above 0, `light_energy` x its colour's luminance, an omni or spot light times
+  Godot's attenuation (`(1 - (d/range)^4)^2` clamped, times `d^-attenuation`; a spot's cone `1 - rim^spot_angle_attenuation`
+  inside `spot_angle`), a light with shadows times `1 - shadow_opacity` when a body lies between it and the point;
+  plus the environment's ambient energy x its colour's luminance when the ambient source is a colour. `silhouette`
+  (a select): every `GeometryInstance3D` at or below the matches gets render layer 32 for one frame (as `drawn`) and
+  a probe `Camera3D` in a transparent `SubViewport` sharing the world, culling layer 32 alone, draws them from the
+  game camera's transform with the tangents doubled (an orthographic camera's size doubled), the frame read at most
+  256 pixels across (the image twice that): `pixels` (drawn inside the camera's frame, the image's middle half each
+  way), `outside`, `bbox` (in the camera frame's fractions), `size` (its pixels); no value headless. Past 64 boxes or
+  objects with shapes (1024 parts for a silhouette) a sample is `{"capped": true}`: no value, never 0.
 
 ## 4. Plays and inputs
 

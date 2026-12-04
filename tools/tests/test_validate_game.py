@@ -1767,7 +1767,8 @@ def probe_check(measure, play='look', expect=None):
 class Schema(unittest.TestCase):
     S = vg.SCHEMAS['game-task']
     KINDS = ('player', 'camera', 'objects', 'components', 'pieces', 'widgets', 'ui', 'screen', 'spawns', 'log', 'audio',
-             'ground', 'drawn', 'render', 'world')   # the probe kinds that read a field (and `seen`, below)
+             'ground', 'drawn', 'render', 'world',
+             'frame', 'sight', 'clearance', 'overlap', 'spacing', 'coverage', 'silhouette')   # the probe kinds that read a field (and `seen`, below)
     MEASURE = {kind: ref.split('/')[-1]
                for kind, ref in S['$defs']['Probe']['properties']['measure']['discriminator']['mapping'].items()}
     SHAPE = {kind: ref.split('/')[-1]   # the check kinds' definitions
@@ -1797,6 +1798,13 @@ class Schema(unittest.TestCase):
         fields = {'player': 'y', 'camera': 'yaw', 'objects': 'count', 'components': 'count', 'widgets': 'count',
                   'ui': 'count', 'screen': 'luminance', 'spawns': 'spawned', 'log': 'count', 'audio': 'count',
                   'drawn': 'drawn', 'render': 'draw_calls', 'world': 'time_scale', 'ground': 'height', 'pieces': 'count'}
+        fields.update({'frame': 'on_screen', 'sight': 'clear', 'clearance': 'distance', 'overlap': 'pairs',
+                       'spacing': 'nn_spread', 'coverage': 'min', 'silhouette': 'inside'})
+        extra.update({kind: {'select': {'tag': 'piece'}} for kind in
+                      ('frame', 'overlap', 'spacing', 'silhouette')})
+        extra.update({'sight': {'from': {'xyz': [0, 0, 0]}, 'to': {'tag': 'piece'}},
+                      'clearance': {'select': {'tag': 'piece'}, 'to': {'tag': 'road'}},
+                      'coverage': {'box': [0, 0, 10, 10], 'height': 1}})
         for probe in self.KINDS:
             measure = dict({'probe': probe, 'field': fields[probe]}, **extra.get(probe, {}))
             self.assertEqual(self.ok(probe_check(measure, 'look', {'op': '>=', 'value': 1}), 'Probe'), [], probe)

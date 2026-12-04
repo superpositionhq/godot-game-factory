@@ -1437,6 +1437,11 @@ How it is graded, and its limits:
 
 `tools/validate-game.py` checks the rules above: a task play, shots it takes, the rect's size, `match` and `agg`.
 
+### 2.24 Scene composition pilot (not available for ordinary tasks)
+
+The seven scene measures are reserved for Researcher pilot tasks until WP8 adds calibrated content-review
+support. Their field reference and examples are kept in `docs/pilots/`, outside the default writing guidance.
+
 ## 3. What gates, and how a probe fails
 
 - **At least one required probe.** Every task has at least one `probe` check with `"required": true` (the default);
