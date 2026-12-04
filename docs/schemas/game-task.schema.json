@@ -12,6 +12,7 @@
               "audio": "#/$defs/AudioMeasure",
               "camera": "#/$defs/CameraMeasure",
               "components": "#/$defs/ComponentsMeasure",
+              "contact": "#/$defs/ContactMeasure",
               "drawn": "#/$defs/DrawnMeasure",
               "ground": "#/$defs/GroundMeasure",
               "log": "#/$defs/LogMeasure",
@@ -83,6 +84,9 @@
             },
             {
               "$ref": "#/$defs/AgreeMeasure"
+            },
+            {
+              "$ref": "#/$defs/ContactMeasure"
             }
           ],
           "title": "A"
@@ -94,6 +98,7 @@
               "audio": "#/$defs/AudioMeasure",
               "camera": "#/$defs/CameraMeasure",
               "components": "#/$defs/ComponentsMeasure",
+              "contact": "#/$defs/ContactMeasure",
               "drawn": "#/$defs/DrawnMeasure",
               "ground": "#/$defs/GroundMeasure",
               "log": "#/$defs/LogMeasure",
@@ -165,6 +170,9 @@
             },
             {
               "$ref": "#/$defs/AgreeMeasure"
+            },
+            {
+              "$ref": "#/$defs/ContactMeasure"
             }
           ],
           "title": "B"
@@ -805,6 +813,37 @@
       "title": "CameraMeasure",
       "type": "object"
     },
+    "Choices": {
+      "additionalProperties": false,
+      "description": "A round's value picked from these, evenly (a lane, a level, a mode).",
+      "properties": {
+        "choices": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "maxLength": 120,
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "minItems": 2,
+          "title": "Choices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "choices"
+      ],
+      "title": "Choices",
+      "type": "object"
+    },
     "ClearanceMeasure": {
       "additionalProperties": false,
       "description": "How far apart two sets of nodes stand, by their collision (CollisionShape3D shapes of the physics bodies (box, sphere, capsule; a cylinder, convex or concave shape as its box)): each object `select` picks gives its signed\ndistance (m) to the nearest object `to` picks (never itself), below 0 how deep they sink into each other; `of`\ncombines them (min: the closest one). 64 nodes a select at most; past that no value (docs/task-probes.md, section\n2.24).",
@@ -1342,6 +1381,94 @@
         "field"
       ],
       "title": "ComponentsMeasure",
+      "type": "object"
+    },
+    "ContactMeasure": {
+      "additionalProperties": false,
+      "description": "(Lab game grader 1.53.0; docs/planning/2026-12-03_verifier-strength/decisions.md, WP5) What the nodes `a` selects do\nwhere they meet `b` (the nodes another select matches, or {\"static\": true}: every static collision), read every\nphysics frame of the play for each `a` node (the first 16 its select matches at that frame; a projectile the game\nspawns later is read from then on), reduced per node and over them by `of` (default max; min for gap_at). Its shape:\nits collision shapes as the game made them, read even when disabled; a body with none by its drawn bounds. depth:\nthe deepest penetration (m) of its shape into a `b` shape held 3 frames in a row, a frame's of 0.02 m or 2 % of its\nsmallest extent or less read as 0 (an engine's resting overlap). tunnel: the frames it passed through a `b` between\nframes (touching no `b` shape, its shape swept from the last frame it touched none, after at most 2 frames of touch,\ncrosses one). gap_at: its smallest distance (m) from a `b` shape, less how far it moved since the frame before, over\nthe frames around the moment `since` first held (from 0.25 s before the sample before it to it): a hit that counts\nonly on contact reads 0. gap_at needs `since` and `b` a select, and takes no window. `window` [t0, t1] keeps the\nframes inside it (depth, tunnel).",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/Select"
+        },
+        "b": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Select"
+            },
+            {
+              "$ref": "#/$defs/Statics"
+            }
+          ],
+          "title": "B"
+        },
+        "field": {
+          "enum": [
+            "depth",
+            "tunnel",
+            "gap_at"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "of": {
+          "anyOf": [
+            {
+              "enum": [
+                "max",
+                "min",
+                "mean",
+                "sum"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Of"
+        },
+        "probe": {
+          "const": "contact",
+          "title": "Probe",
+          "type": "string"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Event"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "window": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window"
+        }
+      },
+      "required": [
+        "probe",
+        "a",
+        "b",
+        "field"
+      ],
+      "title": "ContactMeasure",
       "type": "object"
     },
     "CoverageMeasure": {
@@ -1952,6 +2079,7 @@
               "audio": "#/$defs/AudioMeasure",
               "camera": "#/$defs/CameraMeasure",
               "components": "#/$defs/ComponentsMeasure",
+              "contact": "#/$defs/ContactMeasure",
               "drawn": "#/$defs/DrawnMeasure",
               "ground": "#/$defs/GroundMeasure",
               "log": "#/$defs/LogMeasure",
@@ -2023,6 +2151,9 @@
             },
             {
               "$ref": "#/$defs/AgreeMeasure"
+            },
+            {
+              "$ref": "#/$defs/ContactMeasure"
             }
           ],
           "title": "Measure"
@@ -3863,6 +3994,7 @@
               "camera": "#/$defs/CameraMeasure",
               "clearance": "#/$defs/ClearanceMeasure",
               "components": "#/$defs/ComponentsMeasure",
+              "contact": "#/$defs/ContactMeasure",
               "coverage": "#/$defs/CoverageMeasure",
               "drawn": "#/$defs/DrawnMeasure",
               "frame": "#/$defs/FrameMeasure",
@@ -3961,6 +4093,9 @@
             },
             {
               "$ref": "#/$defs/SilhouetteMeasure"
+            },
+            {
+              "$ref": "#/$defs/ContactMeasure"
             }
           ],
           "title": "Measure"
@@ -4149,6 +4284,44 @@
         "field"
       ],
       "title": "RenderMeasure",
+      "type": "object"
+    },
+    "Rounds": {
+      "additionalProperties": false,
+      "description": "(1.53.0) Hidden seeded rounds (game_grader.rounds): the play is played once per round, from a fresh launch, each\nwith its own values of the `vary` ranges, which its inputs name as \"$name\" ([low, high]: a number drawn evenly;\nchoices: one of them), and with the game's global random seeded with the round's seed. `count`: the rounds a grade\nplays. A probe on the play passes when a hidden share of its rounds pass; which seeds a grade draws is never shown.\nThe writer's own check plays seeds 0 to 7, the Lab's VM check a proof pool of its own.",
+      "properties": {
+        "count": {
+          "maximum": 20,
+          "minimum": 2,
+          "title": "Count",
+          "type": "integer"
+        },
+        "vary": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "$ref": "#/$defs/Choices"
+              }
+            ]
+          },
+          "minProperties": 1,
+          "title": "Vary",
+          "type": "object"
+        }
+      },
+      "required": [
+        "count",
+        "vary"
+      ],
+      "title": "Rounds",
       "type": "object"
     },
     "RubricItem": {
@@ -5410,6 +5583,22 @@
       "title": "StartTimes",
       "type": "object"
     },
+    "Statics": {
+      "additionalProperties": false,
+      "description": "A contact measure's `b` as every static collision: each StaticBody3D (an AnimatableBody3D too), a frozen RigidBody3D, and any other collision object that is not a RigidBody3D or a CharacterBody3D.",
+      "properties": {
+        "static": {
+          "const": true,
+          "title": "Static",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "static"
+      ],
+      "title": "Statics",
+      "type": "object"
+    },
     "Tap": {
       "additionalProperties": false,
       "description": "A finger put down at `tap` (a viewport point in fractions, y down from the top, or `{\"widget\": name}`: that\nwidget's centre) and lifted: the next frame, or after `hold` seconds (a long press, a button held). `finger`: which\nfinger (0-9, 0 unless said); taps and drags of different fingers may overlap in time (two thumbs). A tap whose\nwidget isn't on screen is a miss the play reports.",
@@ -5594,6 +5783,17 @@
           "title": "Name",
           "type": "string"
         },
+        "rounds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rounds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "scene": {
           "anyOf": [
             {
@@ -5612,17 +5812,6 @@
           "minimum": 5,
           "title": "Seconds",
           "type": "integer"
-        },
-        "rounds": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Rounds"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         }
       },
       "required": [
@@ -6572,75 +6761,6 @@
         "field"
       ],
       "title": "WorldMeasure",
-      "type": "object"
-    },
-    "Rounds": {
-      "additionalProperties": false,
-      "description": "(1.53.0) Hidden seeded rounds (game_grader.rounds): the play is played once per round, from a fresh launch, each\nwith its own values of the `vary` ranges, which its inputs name as \"$name\" ([low, high]: a number drawn evenly;\nchoices: one of them), and with the game's global random seeded with the round's seed. `count`: the rounds a grade\nplays. A probe on the play passes when a hidden share of its rounds pass; which seeds a grade draws is never shown.\nThe writer's own check plays seeds 0 to 7, the Lab's VM check a proof pool of its own.",
-      "properties": {
-        "count": {
-          "maximum": 20,
-          "minimum": 2,
-          "title": "Count",
-          "type": "integer"
-        },
-        "vary": {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "maxItems": 2,
-                "minItems": 2,
-                "type": "array"
-              },
-              {
-                "$ref": "#/$defs/Choices"
-              }
-            ]
-          },
-          "minProperties": 1,
-          "title": "Vary",
-          "type": "object"
-        }
-      },
-      "required": [
-        "count",
-        "vary"
-      ],
-      "title": "Rounds",
-      "type": "object"
-    },
-    "Choices": {
-      "additionalProperties": false,
-      "description": "A round's value picked from these, evenly (a lane, a level, a mode).",
-      "properties": {
-        "choices": {
-          "items": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "maxLength": 120,
-                "type": "string"
-              }
-            ]
-          },
-          "maxItems": 20,
-          "minItems": 2,
-          "title": "Choices",
-          "type": "array"
-        }
-      },
-      "required": [
-        "choices"
-      ],
-      "title": "Choices",
       "type": "object"
     }
   },

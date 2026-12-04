@@ -1790,7 +1790,7 @@ class Schema(unittest.TestCase):
     def test_kinds(self):
         """The probe kinds and the check kinds are the ones the validator's rules are written for; a kind the format
         has not is refused by name."""
-        self.assertEqual(sorted(self.MEASURE), sorted(self.KINDS + ('seen', 'track', 'agree')))   # seen: class Seen
+        self.assertEqual(sorted(self.MEASURE), sorted(self.KINDS + ('seen', 'track', 'agree', 'contact')))   # seen: class Seen
         self.assertEqual(sorted(self.SHAPE), sorted(self.CHECKS))
         extra = {'objects': {'select': {'component': 'Enemy'}}, 'components': {'select': {'component': 'Light3D'}},
                  'widgets': {'select': {'component': 'Slider'}}, 'spawns': {'component': 'Projectile'},
