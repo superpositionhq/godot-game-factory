@@ -77,7 +77,7 @@ def check(layout, lines):
         should_fail = FAKES.get(layout, [])
         for name, (value, held) in readings(found, lines).items():
             if name in should_fail:
-                c.true(f"{layout}: {name} fails (read {value})", not held, value)
+                c.true(f"{layout}: {name} fails (read {value})", value is not None and not held, value)
             elif layout in ("reference", "second") or name not in sum(FAKES.values(), []):
                 c.true(f"{layout}: {name} holds (read {value})", held, value)
             else:
