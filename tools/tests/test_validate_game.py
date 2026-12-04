@@ -1775,6 +1775,7 @@ class Schema(unittest.TestCase):
     RUBRIC = [{'key': 'k', 'criterion': 'x'}]
     # a valid check of each kind, given its name and kind where it is used
     CHECKS = {'build': {}, 'boot': {'seconds': 60}, 'package': {}, 'log_absent': {'pattern': 'Error'},
+              'source_absent': {'pattern': 'TaskProbe'},
               'file_exists': {'glob': '*.gd'}, 'judge': {'question': 'q', 'rubric': RUBRIC},
               'code_judge': {'question': 'q', 'rubric': RUBRIC},
               'probe': probe_check({'probe': 'log', 'pattern': 'Error'})}
@@ -1788,7 +1789,7 @@ class Schema(unittest.TestCase):
     def test_kinds(self):
         """The probe kinds and the check kinds are the ones the validator's rules are written for; a kind the format
         has not is refused by name."""
-        self.assertEqual(sorted(self.MEASURE), sorted(self.KINDS + ('seen',)))   # seen: class Seen
+        self.assertEqual(sorted(self.MEASURE), sorted(self.KINDS + ('seen', 'track', 'agree')))   # seen: class Seen
         self.assertEqual(sorted(self.SHAPE), sorted(self.CHECKS))
         extra = {'objects': {'select': {'component': 'Enemy'}}, 'components': {'select': {'component': 'Light3D'}},
                  'widgets': {'select': {'component': 'Slider'}}, 'spawns': {'component': 'Projectile'},
