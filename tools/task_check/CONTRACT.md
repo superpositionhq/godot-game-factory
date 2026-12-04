@@ -621,7 +621,10 @@ actions take an input in the frame of its time, before its scripts' `_process` o
 of that frame has run). Rows of one time go in the order the task wrote them. A row is tried as a widget click
 (`click` true and a `widget`), a `tap`, a `drag`, a cursor move, a teleport_to, a teleport, a pin, a damage, a set, a
 shot, a scene load, a view turn, a wait, then a key or axis, in that order; a row that is none of them is left out
-and not counted in `inputs_sent`, and a row without `t` is sent at 0. An unknown control is a `query_errors` line (`inputs: the keyboard
+and not counted in `inputs_sent`, and a row without `t` is sent at 0. A row with `t` 0 and a `seed` (a round of a
+play with `rounds`, `tools/task_rounds.py`) is read once, in the probe's `_init`, before any other script runs: the
+engine's global random is seeded with it (`seed()`), `probe.json` names that seed, and nothing is sent to the
+game. An unknown control is a `query_errors` line (`inputs: the keyboard
 has no key <x>`, `inputs: the mouse has no control <x>`, `inputs: the gamepad has no control <x>`, `inputs: no
 control <path>`, `inputs: no device for <path>`), never a stop. An input that didn't land is a row of `inputs_missed`
 (section 5).
