@@ -846,7 +846,7 @@
     },
     "ClearanceMeasure": {
       "additionalProperties": false,
-      "description": "How far apart two sets of nodes stand, by their collision (CollisionShape3D shapes of the physics bodies (box, sphere, capsule; a cylinder, convex or concave shape as its box)): each object `select` picks gives its signed\ndistance (m) to the nearest object `to` picks (never itself), below 0 how deep they sink into each other; `of`\ncombines them (min: the closest one). 64 nodes a select at most; past that no value (docs/task-probes.md, section\n2.24).",
+      "description": "How far apart two sets of nodes stand, by their collision (CollisionShape3D shapes of the physics bodies (box, sphere, capsule; a cylinder, convex or concave shape as its box)): each object `select` picks gives its signed\ndistance (m) to the nearest object `to` picks (never itself), below 0 how deep they sink into each other; `of`\ncombines them (min: the closest one). 64 nodes a select at most; past that no value (docs/task-probes.md, section\n2.24). A node with no collision shape at all is read by its drawn parts' boxes, turned with them.",
       "properties": {
         "agg": {
           "anyOf": [
