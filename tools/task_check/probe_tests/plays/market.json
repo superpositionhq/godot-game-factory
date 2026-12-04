@@ -1,0 +1,118 @@
+{
+  "seconds": 4,
+  "shots": 0,
+  "every": 0.1,
+  "scene": "res://scenes/Market.tscn",
+  "inputs": [
+    {
+      "t": 0.5,
+      "teleport_to": {
+        "tag": "gate"
+      },
+      "distance": 1.5,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "face": {
+        "object": {
+          "tag": "watchtower"
+        },
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "q54793a2200",
+      "kind": "shapes",
+      "select": {
+        "tag": "road"
+      }
+    },
+    {
+      "id": "q60c917278b",
+      "kind": "sight",
+      "from": {
+        "object": {
+          "tag": "gate"
+        },
+        "offset": [
+          0.0,
+          1.7,
+          0.0
+        ]
+      },
+      "to": {
+        "tag": "watchtower"
+      }
+    },
+    {
+      "id": "q64044a97cb",
+      "kind": "sight",
+      "from": {
+        "object": {
+          "tag": "tavern_hearth"
+        },
+        "offset": [
+          0.0,
+          1.7,
+          0.0
+        ]
+      },
+      "to": {
+        "tag": "watchtower"
+      }
+    },
+    {
+      "id": "q676a7cacc3",
+      "kind": "shapes",
+      "select": {
+        "tag": "prop"
+      }
+    },
+    {
+      "id": "q8d0d07863f",
+      "kind": "shapes",
+      "select": {
+        "tag": "stall"
+      }
+    },
+    {
+      "id": "q9f3909d2c6",
+      "kind": "objects",
+      "select": {
+        "tag": "street_lamp"
+      },
+      "fields": [
+        "x",
+        "y",
+        "z"
+      ]
+    },
+    {
+      "id": "qe31f61b2f5",
+      "kind": "frame",
+      "select": {
+        "tag": "watchtower"
+      }
+    },
+    {
+      "id": "qfcbce71392",
+      "kind": "coverage",
+      "box": [
+        -12.0,
+        -6.0,
+        12.0,
+        6.0
+      ],
+      "height": 1.0,
+      "grid": 6
+    }
+  ]
+}

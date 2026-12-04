@@ -856,6 +856,26 @@ loosen it or its wording to get a pass (no "wording may vary" against an instruc
 rubric item keeps the instruction's words, and a check eased until the reference passes no longer asks what the
 instruction asks ([docs/task-check.md](../../docs/task-check.md), "VALID and INVALID").
 
+### Scene composition checks
+
+A task about how a place is built (`lead:scene`: layout, placement, framing, sight lines, spacing, light) is graded
+by the scene composition measures, never by the HUD: `frame` (in the shot, how big, how centred, how hidden),
+`sight` (one place can see another), `clearance` (how far apart two sets stand; below 0 sunk in), `overlap` (nothing
+sunk into anything), `spacing` (even, symmetric, how many in a region), `coverage` (how much of an area is lit),
+`silhouette` (the outline drawn alone from the camera). [docs/scene-composition.md](../../docs/scene-composition.md)
+is the how-to with a worked task; docs/task-probes.md section 2.24 has every field. The short version:
+
+- say the composition in the instruction ("the stalls back off the road so carts pass"), never a number;
+- select by a group or class the start already has, never a name only the reference gives a piece;
+- put the camera or the eye at the spot with the play's inputs (`teleport_to` a node the start has, with `face`),
+  and read `frame` or `sight` over a window after it;
+- what a player sees reads drawn bounds (`frame`, `sight`'s target, `silhouette`), what a body bumps into reads
+  collision (`clearance`, `overlap`): pick the one the ask is about;
+- lines at visible scale, from the start's and the reference's readings ("a metre clear" passes at 0.75 m; "evenly
+  spaced" is `nn_spread` at 0.15 or less); two-sided ("seen from the gate", "hidden from inside the tavern") and
+  whole-play (`min` or `max` over a play sampled every 0.1 s);
+- name a second correct layout (other positions, the same composition) and hold every check to it.
+
 ### The no-op and the oracle, on your own machine
 
 Before any agent gets a task, the Lab runs two scripted cases of it, and the task check runs both on your machine by
