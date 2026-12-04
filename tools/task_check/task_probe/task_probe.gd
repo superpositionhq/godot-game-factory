@@ -44,7 +44,7 @@ var _size := Vector2i.ZERO
 var _player_select: Variant = null
 var _inputs: Inputs
 var _queries: Array[Query] = []
-var _frame_queries: Array[FramesQuery] = []
+var _consecutive_queries: Array[FramesQuery] = []
 var _measures: Dictionary = {}
 var _errors: Array[String] = []
 var _errors_seen: Dictionary = {}
@@ -327,7 +327,7 @@ func _load_queries() -> void:
 		q.load_query()
 		_queries.append(q)
 		if q is FramesQuery:
-			_frame_queries.append(q as FramesQuery)
+			_consecutive_queries.append(q as FramesQuery)
 		_measures[id] = []
 
 
@@ -571,7 +571,7 @@ func _frame_drawn() -> void:
 	var t := elapsed()
 	var capture := false
 	if _started:
-		for query in _frame_queries:
+		for query in _consecutive_queries:
 			if query.wants_frame(t):
 				capture = true
 				break
@@ -580,7 +580,7 @@ func _frame_drawn() -> void:
 	var image := _read_frame()
 	if image != null:
 		if capture:
-			for query in _frame_queries:
+			for query in _consecutive_queries:
 				if query.wants_frame(t):
 					query.capture(image)
 		for name in _pending_shots:
