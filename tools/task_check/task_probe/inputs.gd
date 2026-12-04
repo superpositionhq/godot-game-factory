@@ -93,6 +93,9 @@ var _wait_frames := 0
 var _wait_start := 0
 var _again: Dictionary = {}  # a click or a tap whose Control was scrolled into view: sent once more in the next frame
 var _text_click: Dictionary = {}  # a click made on its text as shown: {row, label, up (-1 before the press)}
+var _down: Dictionary = {}  # the controls held (a key, a button, an axis off rest): their paths, lower-cased
+var _sent_seen := 0  # `sent` when acting last looked
+var _acted_frame := -1
 var _awaited: Array[Dictionary] = []  # shots waiting for their event: {name, t, until, field, of, op, value, match, query}
 
 
