@@ -133,5 +133,5 @@ func _player(at: Vector3) -> void:
 	camera.position = Vector3(0, 0.7, 0)
 	camera.current = true
 	player.add_child(camera)
-	player.set_script(load("res://game/walker.gd"))
+	player.set_script(load("res://game/market_walker.gd"))
 	add_child(player)
