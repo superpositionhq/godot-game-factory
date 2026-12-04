@@ -1232,6 +1232,12 @@ stays for a widget's own state (a bar's percent, a picture).
   down); `signature` (whether what the select shows updates, below); `number` and `clock` (the number or time it
   shows, below). `of` combines the elements, as for widgets: `"field": "text", "match": ..., "of": "any"` is 1 when
   some element shows matching text, `"of": "count"` how many do.
+- Words split across labels inside a `rect` (a name over its score, `ADA` and `1200`, or a key and its action drawn
+  apart): a `text` measure whose `select` has a `rect` also matches the text elements drawn wholly inside the rect
+  joined in reading order (top to bottom, then left to right, one space) when no element alone matches, read as one
+  element that matched, so `"match": "^ADA 1200$"` passes on the two labels (as the Lab's game grader 1.49.0). Nothing
+  outside the rect is joined, and an element with no size is never joined: draw the rect around the one panel, or over
+  the whole frame to read all the visible text at once. A select without a `rect` joins nothing.
 - Whether a readout updates: `"field": "signature"` is one value a sample for everything the `select` picks: each
   element's `kind`, `text` and rectangle (`x`, `y`, `w`, `h` rounded to 0.002 of the frame), taken as a set, and how
   many matched. It is 0 when the select picks nothing, otherwise a number that means nothing but itself; names and
