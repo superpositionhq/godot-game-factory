@@ -16,12 +16,9 @@
         0
       ],
       "face": {
-        "object": {
-          "tag": "watchtower"
-        },
-        "offset": [
+        "xyz": [
           0,
-          0,
+          1.7,
           0
         ]
       }

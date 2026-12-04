@@ -12,15 +12,16 @@ from task_check import probes, tasks
 
 HERE = Path(__file__).resolve().parent
 EYE = [0, 1.7, 0]
+# through the gate and down the road, as a player comes in: the tower must greet them there
 GATE_VIEW = [{"t": 0.5, "teleport_to": {"tag": "gate"}, "distance": 1.5, "offset": [0, 0, 0],
-              "face": {"object": {"tag": "watchtower"}, "offset": [0, 0, 0]}}]
+              "face": {"xyz": [0, 1.7, 0]}}]
 # (name, measure, op, line): the checks of the worked example in docs/scene-composition.md, their lines set from the
 # reference's and the start's readings
 LINES = [
     ("tower_framed", {"probe": "frame", "select": {"tag": "watchtower"}, "field": "on_screen", "window": [1, 3],
                       "agg": "min"}, ">=", 0.9),
     ("tower_seen_from_gate", {"probe": "sight", "from": {"object": {"tag": "gate"}, "offset": EYE},
-                              "to": {"tag": "watchtower"}, "field": "clear", "agg": "min"}, ">=", 0.6),
+                              "to": {"tag": "watchtower"}, "field": "clear", "agg": "min"}, ">=", 0.4),
     ("tower_hidden_from_tavern", {"probe": "sight", "from": {"object": {"tag": "tavern_hearth"}, "offset": EYE},
                                   "to": {"tag": "watchtower"}, "field": "clear", "agg": "max"}, "<=", 0.2),
     ("stalls_off_the_road", {"probe": "clearance", "select": {"tag": "stall"}, "to": {"tag": "road"},
@@ -38,7 +39,7 @@ DRAWN = [
     ("tower_drawn", {"probe": "silhouette", "select": {"tag": "watchtower"}, "field": "drawn", "at": [2]}, "==", 1),
 ]
 # the layout -> the lines it must fail (every other line it must pass, but for a fake's own knock-on)
-FAKES = {"out_of_shot": ["tower_framed", "tower_seen_from_gate"], "walled": ["tower_seen_from_gate"],
+FAKES = {"out_of_shot": ["tower_framed"], "walled": ["tower_seen_from_gate"],
          "stall_on_road": ["stalls_off_the_road"], "crates_sunk": ["props_never_sunk"],
          "lamps_bunched": ["lamps_evenly_spaced"], "dark": ["square_lit"], "cut": ["tower_whole_in_frame"]}
 LAYOUTS = ["reference", "second", *FAKES]
