@@ -119,7 +119,7 @@ class PlayOrder(unittest.TestCase):
     def test_a_play_that_keeps_the_saved_data_says_so_in_its_spec_and_nothing_is_deleted_before_it(self):
         specs, forgot = [], []
 
-        def job(label, argv, cwd, timeout, gpu=False):
+        def job(label, argv, cwd, timeout, gpu=False, env=None):
             specs.append(json.loads(Path(str(argv[argv.index("-taskProbe") + 1])).read_text(encoding="utf-8")))
             return types.SimpleNamespace(exit_code=0, timed_out=False, output="", seconds=1.0, waited=0.0)
 

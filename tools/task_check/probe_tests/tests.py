@@ -5,6 +5,8 @@ import math
 import re
 import struct
 
+import market
+
 SKIPPED = "SKIPPED"  # a check this machine can't make (Checks.skip)
 
 
@@ -321,7 +323,7 @@ def check_captions(c, found):
 
 
 def check_shown_text(c, found):
-    """A click no Control takes is made on its text as shown (the Lab's Godot grader, game grader 1.18.0): a row of
+    """A click no Control takes is made on its text as shown (the Godot grader, game grader 1.18.0): a row of
     labels read joined, a label alike, a label and its shadow as one place, a Label3D; text in two places and text
     drawn see-through are misses (`scenes/ShownText.tscn`)."""
     if not ended(c, found, 8.5):
@@ -1161,4 +1163,5 @@ PLAYS = {
     "typing": {"check": check_typing},
     "typing_drawn": {"check": check_typing, "spec": "typing", "rendered": True},
     "longest": {"check": check_longest, "timeout": 1800},
+    **market.plays(),  # the scene composition measures' acceptance (market.py)
 }

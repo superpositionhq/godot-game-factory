@@ -101,7 +101,10 @@ func _parse() -> void:
 		for e in _flag_errors:
 			printerr("AutoPlay: " + e)
 		return
-	probe_play = flag("-taskProbe")
+	# a run its launcher paces (--fixed-fps on the engine's command line, not a movie: a task check's play, whose
+	# probe owns the window and the frame rate); never a flag of the checker's own, which the game doesn't see
+	var engine_args := OS.get_cmdline_args()
+	probe_play = engine_args.has("--fixed-fps") and not engine_args.has("--write-movie")
 	allow_input = flag("-autoplayAllowInput")
 	mute = flag("-autoplayMute")
 	scenario_name = value("-scenarioName")

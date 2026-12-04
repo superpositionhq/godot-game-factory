@@ -4,7 +4,7 @@ A task (a GameTask JSON in `Tasks/` on the game repo's orphan `tasks` branch, sc
 [schemas/game-task.schema.json](schemas/game-task.schema.json)) is only useful when its checks tell a broken game from a
 fixed one. The task checker proves that on your machine before you hand the task in: it builds the game at the task's
 start (`seed.commit`) and at its reference (`seed.reference`, the change that solves it), plays both with the task
-probe addon, measures every probe, and says **VALID** or **INVALID** with the reasons. It checks the two cases the Lab
+probe addon, measures every probe, and says **VALID** or **INVALID** with the reasons. It checks the two cases the grader
 checks before any agent is given the task, by the same rules: the **no-op** (the start, left untouched, graded as if
 an agent had handed it in: it must fail the task and earn nothing) and the **oracle** (the reference graded the same
 way: it must pass every required check). The skill that writes tasks walks through both step by step
@@ -40,13 +40,25 @@ VALID   metro-runner-corr-cell-and-dead-meter
 INVALID island-survival-fix-hut-door: start already passes every required probe
 ```
 
+`--seeds 8-39` (a range or a list such as `8,9,40`, at most 200 seeds) plays every play with rounds on that pool of
+seeds instead of the writer's 0 to 7: a fresh pool shows whether the reference passes rounds it was not tuned on, as the
+grader's own draws will. The pass rule is the same (the reference passes 95 % of the rounds, the start fails 95 %), and each
+probe's detail says how many passed.
+
+**Two rules for rounds, as the grader has them.** A task's reference must pass 95 % of a rounds check's rounds and the
+start fail 95 % (here every one of the writer's 8: the grader's check of a task holds its own 20 rounds to the same
+share). A solution's grade passes a rounds check when 80 % of its rounds pass: the grader grades every run that way, and
+so does this checker when it grades a task try's run, or the reference with `--as-solution`. To grade a delivered game
+as the grader would, name its commit as `seed.reference` in a copy of the task and run `--as-solution`: a game that fails
+one round in 8 then passes, as it would in the grader, though it would not pass as a task's reference.
+
 Options: `--keep` keeps the scratch copies (to look at one or rerun a play by hand), not what their plays left
 outside them (a play starts from clean saved data anyway), `--out DIR` puts the results elsewhere, `--scratch DIR`
 puts the copies elsewhere, `--direct` runs Godot without the machine's job slots, `--timeout S` (a play, plus the
-real seconds of its waits; by default a play gets its own seconds and 300 s more, as the Lab's grader gives it, with
-no other floor) and `--build-timeout S` (default 1800, the Lab's; a release export gets twice it). A task play
-lasts up to 1200 s of play time (the Lab game grader 1.18.0's), and a play runs on its fixed clock as fast as the
-machine renders: a long play that needs more than 300 s past its own seconds on the Lab's machine is stopped there.
+real seconds of its waits; by default a play gets its own seconds and 300 s more, as the grader gives it, with
+no other floor) and `--build-timeout S` (default 1800, the grader's; a release export gets twice it). A task play
+lasts up to 1200 s of play time (the the grader's), and a play runs on its fixed clock as fast as the
+machine renders: a long play that needs more than 300 s past its own seconds on the grader's machine is stopped there.
 `--settle` plays nothing: it settles each named task's kept run in `<out>` on the answers you wrote for that run's own
 pictures ("Settling a run", below).
 
@@ -106,7 +118,7 @@ pictures ("Settling a run", below).
    backtrace` or `Out of memory`), `log_absent`, `file_exists` (the copy's files, without `.godot`, `Build`, `Logs`,
    `android` and `.git`), `package` (the game's release export made and booted, below), and every probe against its
    threshold. A probe no version of the game could pass is a **task error** (below).
-5. Checks the start on its probes, and on every other check that carries weight (the no-op: the Lab scores a no-op on
+5. Checks the start on its probes, and on every other check that carries weight (the no-op: the grader scores a no-op on
    every check, so a weighted `log_absent`, `file_exists` or `package` check is run on the start too).
 6. Writes the result and deletes the scratch copies (unless `--keep`) and, kept or not, what their plays left outside
    them: each copy's own user data folder, `%APPDATA%\TaskProbe.<hash>`, and nothing else.
@@ -178,7 +190,7 @@ A task is **VALID** when all of this holds:
   plays the exported player for 20 s through the probe (one screenshot), and passes it only when the export left its
   player and the player ran to its time with no crash. A mobile game's is the same desktop export, played at the
   phone's size; no APK is made. A machine without the release export template fails the check, saying so
-  (`machine\get-godot.ps1` installs the templates): it never passes a step it can't run. **The Lab's export is a
+  (`machine\get-godot.ps1` installs the templates): it never passes a step it can't run. **The grader's export is a
   Linux one**: its grader runs on Linux, so it makes a preset of its own, platform `Linux`, from the same `Windows
   Desktop` preset (its export filter and files, include and exclude filters, custom features, script export mode and
   texture formats; the pck embedded, x86_64) and plays that player. What only a Windows export has passes here and
@@ -200,11 +212,11 @@ A task is **VALID** when all of this holds:
   section 1, the game's shared regression suite);
 - a no-op scores zero: no check the start passes carries weight, so build, boot and `still_works` checks take
   `"weight": 0` (`tools/validate-game.py` refuses a task where one doesn't), and so does any other check true of the
-  start, as the Lab scores a no-op on every check: a `log_absent`, `file_exists` or `package` check (the task check
+  start, as the grader scores a no-op on every check: a `log_absent`, `file_exists` or `package` check (the task check
   runs one that carries weight on the start), a probe, a `"required": false` one too, and a `judge` the start passes
   as you scored it (one that carries weight and isn't scored on the start keeps the task from VALID: what a no-op
-  earns can't be told). A `code_judge` earns a no-op nothing: the Lab's has no change to review;
-- every probe has a threshold, required or not: one that can't be calibrated (`uncalibrated`) stops the Lab's check of
+  earns can't be told). A `code_judge` earns a no-op nothing: the grader's has no change to review;
+- every probe has a threshold, required or not: one that can't be calibrated (`uncalibrated`) stops the grader's check of
   the task, whichever probe it is;
 - no required probe's threshold relative to the start (`calibrate`, `start_times`, `start_plus`) sits between a
   start and a reference that measure under 0.1% apart: a correct build lands on either side of such a line by the
@@ -212,30 +224,30 @@ A task is **VALID** when all of this holds:
   instruction;
 - no probe that carries weight, outside `still_works`, reads the same on the start and the reference, whatever its
   threshold (a literal too): it measures nothing the change moves, so it is uncalibrated, never a pass. A still-works
-  probe and a required probe of weight 0 (a guard) read the same on purpose. For a calibrated threshold the Lab's
-  grader refuses it too; for a literal or one relative to the start the refusal is **local only** (the Lab's grader
+  probe and a required probe of weight 0 (a guard) read the same on purpose. For a calibrated threshold the grader's
+  grader refuses it too; for a literal or one relative to the start the refusal is **local only** (the grader
   grades it as it measures);
 - no check is a **task error**: a probe whose select (`objects`, `widgets`, `components`, `ui`) reads nothing in the
   reference's play, a play that ran to its end (unless the measure reads 0 of nothing and 0 passes: "the crates are
-  gone", for a `count`, or a `widgets` measure's `of` `count`, `any`, `all` or `sum`, as the Lab's grader has it; a
-  `ui` select is refused here only, **local only**: the Lab's grader doesn't refuse it), or a task play one of whose
+  gone", for a `count`, or a `widgets` measure's `of` `count`, `any`, `all` or `sum`, as the grader has it; a
+  `ui` select is refused here only, **local only**: the grader doesn't refuse it), or a task play one of whose
   inputs didn't land on the reference (`inputs_missed`, a named screenshot, an
   `optional` click that found nothing on screen and a `disabled` click on its button shown disabled aside; a click or
   a touch on a control still out of its container's view, or on one something else is over (`covered by another
   control`), and a shot whose event never came (`shot_when`), are never set aside). On either side one input that didn't land fails one
   check only, the first of its play; the play's later checks read `skipped: task play P's input did not land, failed at
-  its gate check X` and count neither for nor against (the gate rule, as the Lab's grader has it). A probe whose `since` event never
+  its gate check X` and count neither for nor against (the gate rule, as the grader has it). A probe whose `since` event never
   comes on the reference has no value there: uncalibrated when its threshold is calibrated or relative to the start,
   a fail when it is a literal.
   No version of the game can be graded by such a check;
-- every required `judge` names a play of its own (`plays`, or a `route`; **local only**: the Lab's grader judges one
+- every required `judge` names a play of its own (`plays`, or a `route`; **local only**: the grader judges one
   with neither on the idle play and the drive), is scored by you on both sides, and the reference passes it (below);
   every required `seen` probe is read by you on both sides (below);
-- no `code_judge` is required (**local only**: the Lab's grader runs a required one; a model reads the change in the
-  Lab and nothing here can, so code review stays a `"required": false` quality check).
+- no `code_judge` is required (**local only**: the grader runs a required one; a model reads the change in the
+  grader and nothing here can, so code review stays a `"required": false` quality check).
 
-The rules marked local only are stricter than the Lab's grader: a task they refuse may still be graded in the Lab,
-but never one they let through that the Lab refuses. Never read one as the Lab's behaviour.
+The rules marked local only are stricter than the grader: a task they refuse may still be graded in the grader,
+but never one they let through that the grader refuses. Never read one as the grader's behaviour.
 
 A play input that didn't land on the start (a click on a control the start doesn't show) fails that side's check of
 the play: the start failing it. Read the start's `probe.log` all the same: a start that fails only because its play
@@ -245,12 +257,12 @@ A `judge` check is scored by you. The check plays its plays on the start and on 
 `look` and `drive`, which never press a task's keys or leave a title screen: a required judge with neither `plays`
 nor a `route` keeps the task from being VALID whatever its scores, `judge <check>: no play of its own ...`, and
 `tools/validate-game.py` refuses it; a play a probe names is the same play, played once, with the most screenshots a judge showing it
-asks; with a `route`, the route too, read from each side's own copy as the Lab reads it from the copy it grades) and
+asks; with a `route`, the route too, read from each side's own copy as the grader reads it from the copy it grades) and
 saves the screenshots the cloud's judge would be shown ([task-probes.md](task-probes.md), section 3.2) under
 `<task>\judge-shots\<check>\`: `start\` and `reference\` (`<play>_<nn>.png`, in the order taken; for a judge that
 compares, also `BEFORE_<play>_<nn>.png` and `REFERENCE_<play>_<nn>.png`, the start's and the reference's plays the
-Lab's judge sees beside that side, with no cap of 20 and no route on the REFERENCE side; and `readings.md`, the
-position track and camera the Lab's judge prompt states), `ask.md` (the brief, the question, the rubric and what each
+grader's judge sees beside that side, with no cap of 20 and no route on the REFERENCE side; and `readings.md`, the
+position track and camera the grader's judge prompt states), `ask.md` (the brief, the question, the rubric and what each
 picture is),
 `pictures.json` (each picture's sha256) and a blind copy, `blind\A\` and `blind\B\`, whose sides are in
 `blind\key.json` (one side alone, `blind\A\`, when the start isn't played). Until you score it, a required judge keeps
@@ -268,7 +280,7 @@ the task from being VALID: its line says `judge <check>: shots saved for start/r
    {"A": {"door_open": 0.0, "lit": 1.0}, "B": {"door_open": 1.0, "lit": 1.0}}
    ```
 
-3. Check the task again. The checker scores each side by the Lab judge's pass mark (a weighted score of at least 0.6
+3. Check the task again. The checker scores each side by the grader judge's pass mark (a weighted score of at least 0.6
    and no required item below 0.5). The reference must pass. On the start, every required `asked_` item of the look
    judge (`looks_as_asked`, a look the brief asks for) is below 0.5 and every required `keep_` item (a look that must
    stay as it was) at least 0.5; a look judge of `keep_` items only, in `still_works`, passes there. A judge of a task
@@ -284,23 +296,23 @@ them on every check: score the run's own pictures and settle that run instead of
 "Settling a run" below). `--no-judge-shots` skips the judge plays, so a task with a required judge can't be VALID in
 that run.
 
-A judge's `route` (a project file of key inputs `[{t, key, press}]`) is read from each side's own copy, as the Lab
+A judge's `route` (a project file of key inputs `[{t, key, press}]`) is read from each side's own copy, as the grader
 reads it from the copy it grades (the start's when it grades the no-op, the reference's for the oracle, the agent's
-game in a try), held to the Lab's limits (1 MiB, 1 to 400 inputs, each a key by its control path at 0 to 118 s), and
+game in a try), held to the grader's limits (1 MiB, 1 to 400 inputs, each a key by its control path at 0 to 118 s), and
 played on that side for 4 s past its last input (10 s at least, 120 s at most), 8 screenshots, after the judge's other
 plays; a judge is shown 20 screenshots of a side at most (unless it compares: then every one, in panels), so a route
 after 20 others shows nothing. For a judge that compares, BEFORE plays the graded side's route on the start, and
-REFERENCE shows none, as in the Lab. A route that can't be played (that copy has no such file, or it isn't a route) is
+REFERENCE shows none, as in the grader. A route that can't be played (that copy has no such file, or it isn't a route) is
 said in the notes, `<side>: the route <file> was NOT played: <why>`, and the judge is shown no route: score only what
 the pictures show, and nothing stands in for it. So a route the reference adds is not shown on the start, as the
-Lab's no-op shows none.
+grader's no-op shows none.
 
 A `seen` probe ([task-probes.md](task-probes.md) section 2.22) is read by you too, since the check asks no model. Its
 task play is played on the start and on the reference (once, with the other probes of that play), and each named shot
-it reads is saved under `<task>\seen-shots\<check>\` as the Lab's model would get it: `start\` and `reference\`
-(`<shot>.png`, cropped to the probe's `rect`, or the whole frame without one), `ask.md` (the Lab's prompt, what the
+it reads is saved under `<task>\seen-shots\<check>\` as the grader's model would get it: `start\` and `reference\`
+(`<shot>.png`, cropped to the probe's `rect`, or the whole frame without one), `ask.md` (the grader's prompt, what the
 probe reads, what each picture is), `crops.json` (each crop's sha256) and a blind copy, `blind\A\` and `blind\B\`,
-whose sides are in `blind\key.json`. The crops are at the shot's own pixels: the Lab also scales them up (`ask.md`
+whose sides are in `blind\key.json`. The crops are at the shot's own pixels: the grader also scales them up (`ask.md`
 says how much), which the checker can't do without an image library. Until it is answered, the probe measures nothing
 on either side, the task's line says `seen <check>: crops saved for start/reference, answer needed`, and a task with
 a required `seen` probe is not VALID. To answer:
@@ -315,15 +327,15 @@ a required `seen` probe is not VALID. To answer:
 
    For a probe that reads a list of shots, give each shot's lines by its name:
    `{"A": {"before": ["12"], "after": ["15"]}, "B": {"before": ["12"], "after": ["12"]}}`.
-2. Check the task again. The checker reads the answer with the Lab's own reduction (the `match`, the first number, the
+2. Check the task again. The checker reads the answer with the grader's own reduction (the `match`, the first number, the
    first time; the `agg` over a list of shots) and uses the values as the start's and the reference's measures, so
    the probe decides VALID or INVALID like any other. A reference whose answer gives nothing the probe reads is
-   INVALID, as the Lab makes it a task error. The line then says `seen <check>: read from blind/answers.json`.
+   INVALID, as the grader makes it a task error. The line then says `seen <check>: read from blind/answers.json`.
 
 The folder is kept from one check to the next, and an answer stands while its crop is the same (`crops.json`); a
 crop that changed (another commit, a play that changed) drops that side's answer, with a note, and a run whose crops
 differ on every check is settled on the answers to its own crops (`--settle`, "Settling a run" below). A start that doesn't
-build by design is never played: only the reference is saved, as `blind\A\`. In the Lab the model must read the start
+build by design is never played: only the reference is saved, as `blind\A\`. In the grader the model must read the start
 and the reference the same 3 times out of 3, which this check can't show: a crop you can read only with a `?`, or
 only at full zoom, may not.
 
@@ -455,7 +467,7 @@ start leaves uncalibrated reads **`X has no threshold: uncalibrated: ...`**: no 
 
 **`X reads the same on the start and the reference (N): uncalibrated, never a pass: ...`.** A probe that carries
 weight, outside `still_works`, measured the same value on both sides, whatever its threshold (a literal too, local
-only: the Lab's grader refuses only a calibrated one): it measures nothing the change moves, so it decides nothing between doing nothing and the fix. Compare both sides'
+only: the grader refuses only a calibrated one): it measures nothing the change moves, so it decides nothing between doing nothing and the fix. Compare both sides'
 samples in `probe.json` and read what the change moves (another field, select, play or window: a widget hidden on both
 sides, a property that stays empty, a select that reads the wrong node), never a looser threshold.
 
@@ -465,7 +477,7 @@ the reasons after this line say what the start does.
 
 **`judge X: no play of its own (no `plays`, no `route`): ...`.** A required judge shown only the idle `look` and the
 `drive` never sees what its rubric asks (they never press the task's keys or leave a title screen), and an item that
-can't be seen scores 0, so it is never VALID whatever its scores (local only: the Lab's grader judges it on what
+can't be seen scores 0, so it is never VALID whatever its scores (local only: the grader judges it on what
 those two plays show). Give it `plays` of its own that show each item at its
 moment ([task-probes.md](task-probes.md), section 3.2).
 
@@ -535,7 +547,7 @@ has no value; on the reference, read what the event selects there.
 **`the play's input did not land: ...`** in a start row is the start failing that check: read the start's `probe.log`
 to see whether the bug, or a play that only fits the reference, made it miss.
 
-**`X has no threshold: uncalibrated: ...`** for a probe that isn't required. The Lab's check stops on any probe it
+**`X has no threshold: uncalibrated: ...`** for a probe that isn't required. The grader's check stops on any probe it
 can't calibrate, so this is a reason too: give it a measure the change moves, a literal, or drop it.
 
 **`reference fails X: packaging failed ...`.** A required `package` check whose release export wasn't made: `(exit N)`
@@ -558,7 +570,7 @@ at the start: the item or its plays are wrong.
 visual check, never the outcome: add a required probe of what the thread changed (godot-write-tasks skill, section 5).
 
 **`X is a required code_judge: ...`.** Make it `"required": false` (code review is a quality check): no check here
-can run it (local only: the Lab's grader runs a required one).
+can run it (local only: the grader runs a required one).
 
 **`start fails still-works X`.** The game works at the start, so a still-works probe that fails there is broken: it
 doesn't find the HUD, the node or the value it looks for. Fix the probe (see the play's `probe.json`), never the
@@ -648,7 +660,7 @@ finished. Free space on that drive, or pass `--scratch` on a drive with room (it
 ## The rubric and a gate's evidence
 
 A task with a `rubric` (the write-tasks skill) is checked against its rules by validate-game, and the task check's
-result for each side carries `rubric`: its score and each item's level, as the Lab sums it (tools/task_rubric.py). A
+result for each side carries `rubric`: its score and each item's level, as the grader sums it (tools/task_rubric.py). A
 check skipped by the gate rule reads `"state": "not_run"` and `"skipped_by"` naming the gate; the gate check's row keeps
 `gate`: the play, the inputs it staged that didn't land, what the probe said of each, what the check expected, and
 whether the reference's play landed them.

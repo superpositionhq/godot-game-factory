@@ -1189,7 +1189,7 @@ class Units(unittest.TestCase):
         self.assertEqual(errs({'t': 3, 'key': '<Keyboard>/escape', 'press': True}), [])   # the back button is a key
 
     def test_a_play_lasts_up_to_1200_s(self):
-        """A task play lasts 5 to 1200 s (the Lab game grader 1.18.0's), and every time in it goes up to 1200 s: an
+        """A task play lasts 5 to 1200 s (the the grader's), and every time in it goes up to 1200 s: an
         input's `t`, a hold, a move's or a drag's `over`, a measure's `at` and an event's `within`; a wait stays 300 s
         in all. One second past is refused, and so is anything that ends after the play."""
         def errs(seconds, inputs, at=None, since=None):
@@ -1228,8 +1228,7 @@ class Units(unittest.TestCase):
         self.assertNotEqual(errs(1200, [{'t': 1, 'wait': 200}, {'t': 2, 'wait': 101}]), [], 'waits over 300 s in all')
 
     def test_an_optional_click(self):
-        """A widget click may say `"optional": true` (a control a game shows only in some states), and nothing else:
-        not false, not on another input."""
+        """A widget click or tap may say `"optional": true` for a control shown only in some states."""
         def schema_errs(*inputs):
             c = {'name': 'p', 'kind': 'probe', 'describe': 'x', 'measure': {'probe': 'player', 'field': 'x'},
                  'expect': {'op': '>=', 'value': 1}, 'play': {'name': 'menu', 'seconds': 10, 'inputs': list(inputs)}}
@@ -1237,10 +1236,11 @@ class Units(unittest.TestCase):
             return list(vg.check_schema(t, vg.SCHEMAS['game-task']))
         self.assertEqual(schema_errs({'t': 2, 'widget': 'Confirm', 'click': True, 'optional': True},
                                      {'t': 3, 'widget': 'Begin', 'click': True}), [])
+        self.assertEqual(schema_errs({'t': 2, 'tap': {'widget': 'Confirm'}, 'optional': True}), [])
         for bad in ({'t': 2, 'widget': 'Confirm', 'click': True, 'optional': False},
                     {'t': 2, 'widget': 'Confirm', 'click': True, 'optional': 'yes'},
                     {'t': 2, 'key': '<Keyboard>/w', 'press': True, 'optional': True},
-                    {'t': 2, 'tap': {'widget': 'Confirm'}, 'optional': True}):
+                    {'t': 2, 'tap': [0.5, 0.5], 'optional': False}):
             self.assertNotEqual(schema_errs(bad), [], bad)
 
     @staticmethod
@@ -1262,13 +1262,13 @@ class Units(unittest.TestCase):
             self.assertNotEqual(self._input_errs({'t': 2, 'tap': {'widget': text}}), [], text)
 
     def test_a_disabled_click(self):
-        """A widget click may say `"disabled": true` (a button the game disables by design), and nothing else: not
-        false, not on another input."""
+        """A widget click or tap may say `"disabled": true` for a button disabled by design."""
         self.assertEqual(self._input_errs({'t': 2, 'widget': 'Locked Door', 'click': True, 'disabled': True}), [])
+        self.assertEqual(self._input_errs({'t': 2, 'tap': {'widget': 'Locked'}, 'disabled': True}), [])
         for bad in ({'t': 2, 'widget': 'Locked', 'click': True, 'disabled': False},
                     {'t': 2, 'widget': 'Locked', 'click': True, 'disabled': 'yes'},
                     {'t': 2, 'key': '<Keyboard>/w', 'press': True, 'disabled': True},
-                    {'t': 2, 'tap': {'widget': 'Locked'}, 'disabled': True}):
+                    {'t': 2, 'tap': [0.5, 0.5], 'disabled': False}):
             self.assertNotEqual(self._input_errs(bad), [], bad)
 
     def test_a_fresh_play(self):
@@ -1771,8 +1771,9 @@ def probe_check(measure, play='look', expect=None):
 
 class Schema(unittest.TestCase):
     S = vg.SCHEMAS['game-task']
-    KINDS = ('player', 'camera', 'objects', 'components', 'pieces', 'widgets', 'ui', 'screen', 'spawns', 'log', 'audio',
-             'ground', 'drawn', 'render', 'world')   # the probe kinds that read a field (and `seen`, below)
+    KINDS = ('player', 'camera', 'objects', 'components', 'pieces', 'widgets', 'ui', 'screen', 'frames', 'spawns', 'log', 'audio',
+             'ground', 'drawn', 'render', 'world',
+             'frame', 'sight', 'clearance', 'overlap', 'spacing', 'coverage', 'silhouette')   # the probe kinds that read a field (and `seen`, below)
     MEASURE = {kind: ref.split('/')[-1]
                for kind, ref in S['$defs']['Probe']['properties']['measure']['discriminator']['mapping'].items()}
     SHAPE = {kind: ref.split('/')[-1]   # the check kinds' definitions
@@ -1780,6 +1781,7 @@ class Schema(unittest.TestCase):
     RUBRIC = [{'key': 'k', 'criterion': 'x'}]
     # a valid check of each kind, given its name and kind where it is used
     CHECKS = {'build': {}, 'boot': {'seconds': 60}, 'package': {}, 'log_absent': {'pattern': 'Error'},
+              'source_absent': {'pattern': 'TaskProbe'},
               'file_exists': {'glob': '*.gd'}, 'judge': {'question': 'q', 'rubric': RUBRIC},
               'code_judge': {'question': 'q', 'rubric': RUBRIC},
               'probe': probe_check({'probe': 'log', 'pattern': 'Error'})}
@@ -1793,7 +1795,7 @@ class Schema(unittest.TestCase):
     def test_kinds(self):
         """The probe kinds and the check kinds are the ones the validator's rules are written for; a kind the format
         has not is refused by name."""
-        self.assertEqual(sorted(self.MEASURE), sorted(self.KINDS + ('seen',)))   # seen: class Seen
+        self.assertEqual(sorted(self.MEASURE), sorted(self.KINDS + ('seen', 'track', 'agree', 'contact')))   # seen: class Seen
         self.assertEqual(sorted(self.SHAPE), sorted(self.CHECKS))
         extra = {'objects': {'select': {'component': 'Enemy'}}, 'components': {'select': {'component': 'Light3D'}},
                  'widgets': {'select': {'component': 'Slider'}}, 'spawns': {'component': 'Projectile'},
@@ -1802,6 +1804,14 @@ class Schema(unittest.TestCase):
         fields = {'player': 'y', 'camera': 'yaw', 'objects': 'count', 'components': 'count', 'widgets': 'count',
                   'ui': 'count', 'screen': 'luminance', 'spawns': 'spawned', 'log': 'count', 'audio': 'count',
                   'drawn': 'drawn', 'render': 'draw_calls', 'world': 'time_scale', 'ground': 'height', 'pieces': 'count'}
+        fields.update({'frame': 'on_screen', 'sight': 'clear', 'clearance': 'distance', 'overlap': 'pairs',
+                       'spacing': 'nn_spread', 'coverage': 'min', 'silhouette': 'inside', 'frames': 'changed_max'})
+        extra.update({kind: {'select': {'tag': 'piece'}} for kind in
+                      ('frame', 'overlap', 'spacing', 'silhouette')})
+        extra.update({'sight': {'from': {'xyz': [0, 0, 0]}, 'to': {'tag': 'piece'}},
+                      'clearance': {'select': {'tag': 'piece'}, 'to': {'tag': 'road'}},
+                      'coverage': {'box': [0, 0, 10, 10], 'height': 1},
+                      'frames': {'rect': [0, 0, 1, 1], 'from': 0}})
         for probe in self.KINDS:
             measure = dict({'probe': probe, 'field': fields[probe]}, **extra.get(probe, {}))
             self.assertEqual(self.ok(probe_check(measure, 'look', {'op': '>=', 'value': 1}), 'Probe'), [], probe)
@@ -2646,7 +2656,7 @@ if __name__ == '__main__':
 
 
 class Seen(unittest.TestCase):
-    """A `seen` measure (text a model reads from a named shot; docs/task-probes.md 2.22) and the Lab's rules for it,
+    """A `seen` measure (text a model reads from a named shot; docs/task-probes.md 2.22) and the grader's rules for it,
     as the Unreal factory has them."""
     SCHEMA = vg.SCHEMAS['game-task']
     PLAY = {'name': 'three_hits', 'seconds': 10,
@@ -2752,7 +2762,7 @@ class Seen(unittest.TestCase):
         self.assertEqual(vg.probe_names(t['milestones'][0]['checks'][0]), (set(), set()))
 
     def test_a_seen_probe_alone_is_no_required_probe(self):
-        """As the Lab's dataset format: a task needs a required probe besides its visual checks (a seen probe is a
+        """As the grader's dataset format: a task needs a required probe besides its visual checks (a seen probe is a
         model's reading)."""
         def said(*checks):
             rep = vg.Report()

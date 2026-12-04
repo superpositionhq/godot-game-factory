@@ -20,6 +20,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import source
+
 LFS_POINTER = re.compile(rb"^version https://git-lfs\.github\.com/spec/v1\noid sha256:([0-9a-f]{64})\nsize (\d+)\n")
 POINTER_MAX = 300  # bytes: a Git LFS pointer is smaller (about 130)
 PROBE = "addons/task_probe"
@@ -51,6 +53,18 @@ def _git(repo, *args, data=None):
 def resolve(repo, commit):
     """The full sha of `commit` in `repo`."""
     return _git(repo, "rev-parse", "--verify", f"{commit}^{{commit}}").decode().strip()
+
+
+OLD_FLAG = "-taskProbe"  # the probe's flag on an older game's command line (its own drop-ins read it)
+
+
+def names_flag(repo, commit):
+    """Whether the game's start (`commit` of `repo`) names OLD_FLAG in any of its files (git grep, any case; the
+    probe's own folder left out): such a game's own drop-ins read it, so its plays keep it on the command line, as
+    every play had it before. True when git can't say."""
+    found = subprocess.run(["git", "-C", str(repo), "grep", "-q", "-I", "-i", "-F", "-e", OLD_FLAG, commit, "--", ".",
+                            f":(exclude){PROBE}"], capture_output=True, check=False)
+    return found.returncode != 1
 
 
 def lfs_store(repo):
@@ -179,6 +193,7 @@ def add_probe(project):
     [autoload], and the copy's own user data folder (saves_company) in [application]. Raises WrongEngine when the
     project isn't a Godot 4.7 project: a task starts from a commit that runs on 4.7 as committed."""
     project = Path(project)
+    source.remember(project)  # what a source_absent check reads of the copy: its files before the probe's
     engine = engine_of(project)
     if ENGINE not in engine:
         raise WrongEngine(f"{PROJECT_FILE} names Godot {next((e for e in engine if e[:1].isdigit()), '?')} in "

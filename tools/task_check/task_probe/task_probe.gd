@@ -1,9 +1,10 @@
 extends Node
 ## The task checker's probe (godot-game-factory tools/task_check): a timed, scripted play of the game for a task check.
-## The game is started with the user arguments `-- -taskProbe <spec file>` (contract section 5): the frame at the
-## spec's exact size, `shots` screenshots evenly over `seconds` of play time, the scripted inputs at their times, the
-## player's position and the camera every `every` seconds, the spec's queries sampled with them, then probe.json in
-## `out` and a clean exit. Without -taskProbe it does nothing.
+## The game is started with the spec file's path in the environment variable PLAY_SPEC_FILE, which the probe clears
+## before any other script runs (an older game: with the user arguments `-- -taskProbe <spec file>`; contract section
+## 5): the frame at the spec's exact size, `shots` screenshots evenly over `seconds` of play time, the scripted inputs
+## at their times, the player's position and the camera every `every` seconds, the spec's queries sampled with them,
+## then probe.json in `out` and a clean exit. Without either it does nothing.
 ##
 ## The play's clock is frames at a fixed rate (30 a second; the game is started with --fixed-fps 30): every frame is
 ## 1/30 s of play, however fast the machine renders, and it counts whether or not the game pauses itself. It starts
@@ -12,12 +13,14 @@ extends Node
 const Find := preload("find.gd")
 const Inputs := preload("inputs.gd")
 const Query := preload("query.gd")
+const FramesQuery := preload("queries/frames.gd")
 const UiScan := preload("ui_scan.gd")
 
 const SPEC_FORMAT := "godot-probe-play/1"
 const QUERIES_FORMAT := "game-probe-queries/1"
 const RESULT_FORMAT := "godot-probe/1"
 const FLAG := "-taskprobe"
+const SPEC_ENV := "PLAY_SPEC_FILE"  # the spec file's path, cleared once read: the game's own scripts never see it
 const PLAY_END := "TaskProbe: the play's time is up; what follows is the game closing"
 const MAX_QUERIES := 256
 const MAX_ERRORS := 50
@@ -41,6 +44,7 @@ var _size := Vector2i.ZERO
 var _player_select: Variant = null
 var _inputs: Inputs
 var _queries: Array[Query] = []
+var _consecutive_queries: Array[FramesQuery] = []
 var _measures: Dictionary = {}
 var _errors: Array[String] = []
 var _errors_seen: Dictionary = {}
@@ -51,6 +55,7 @@ var _shot_names: Array[String] = []
 var _log: FileAccess
 
 var _active := false
+var _round_seed := -1  # a round's seed (_seed_round); -1: none
 var _started := false
 var _done := false
 var _counted := false  # this frame is one of the play's clock (not one of a wait or of a scene change)
@@ -78,19 +83,23 @@ var _pending_frames: Array = []  # [query, sample]
 
 func _init() -> void:
 	# at the earliest moment a script runs: the saved data is cleared before any other autoload reads it
-	var args := OS.get_cmdline_user_args()
-	var at := -1
-	for i in args.size():
-		if args[i].to_lower() == FLAG:
-			at = i
-			break
-	if at < 0:
-		return
+	var file := OS.get_environment(SPEC_ENV)
+	OS.unset_environment(SPEC_ENV)
+	if file == "":
+		var args := OS.get_cmdline_user_args()
+		var at := -1
+		for i in args.size():
+			if args[i].to_lower() == FLAG:
+				at = i
+				break
+		if at < 0:
+			return
+		_active = true
+		if at + 1 >= args.size():
+			_refused = "no file is named"
+			return
+		file = args[at + 1]
 	_active = true
-	if at + 1 >= args.size():
-		_refused = "no file is named"
-		return
-	var file := args[at + 1]
 	if not FileAccess.file_exists(file):
 		_refused = "%s couldn't be read: no such file" % file
 		return
@@ -102,11 +111,26 @@ func _init() -> void:
 	else:
 		_spec = parsed
 		_out = Find.text(_spec, "out")
+		_seed_round()
 		# a play that runs after others starts on what they saved (the spec's `keep_saves`); any other starts clean
 		if Find.flag(_spec, "keep_saves"):
 			_kept = "the saved data is kept: the play runs after the plays that left it"
 		else:
 			_kept = _forget_saves()
+
+
+func _seed_round() -> void:
+	## a round of a play with hidden seeded rounds (its inputs' {"t": 0, "seed": n} row; tools/task_rounds.py): the
+	## game's global random (randi, randf, randf_range, pick_random, shuffle) seeded with the round's seed before any
+	## other script runs; the row sends nothing to the game. A RandomNumberGenerator the game makes keeps its own seed.
+	var rows: Variant = _spec.get("inputs")
+	if not (rows is Array):
+		return
+	for row: Variant in rows:
+		if row is Dictionary and Find.has_num(row, "seed"):
+			_round_seed = clampi(int(Find.num(row, "seed")), 0, 2147483647)
+			seed(_round_seed)
+			return
 
 
 func _ready() -> void:
@@ -302,6 +326,8 @@ func _load_queries() -> void:
 					q.fields.append(f)
 		q.load_query()
 		_queries.append(q)
+		if q is FramesQuery:
+			_consecutive_queries.append(q as FramesQuery)
 		_measures[id] = []
 
 
@@ -540,10 +566,23 @@ func _take_sample(t: float) -> void:
 
 
 func _frame_drawn() -> void:
-	if _done or (_pending_shots.is_empty() and _pending_frames.is_empty()):
+	if _done:
+		return
+	var t := elapsed()
+	var capture := false
+	if _started:
+		for query in _consecutive_queries:
+			if query.wants_frame(t):
+				capture = true
+				break
+	if not capture and _pending_shots.is_empty() and _pending_frames.is_empty():
 		return
 	var image := _read_frame()
 	if image != null:
+		if capture:
+			for query in _consecutive_queries:
+				if query.wants_frame(t):
+					query.capture(image)
 		for name in _pending_shots:
 			if image.save_png(_out.path_join(name)) == OK:
 				_shot_names.append(name)
@@ -594,6 +633,8 @@ func _finish(reason: String, quit: bool = true) -> void:
 		"inputs_missed": _inputs.missed if _inputs != null else [], "screenshots": _shot_names, "track": _track,
 		"camera": _camera_rows,
 	}
+	if _round_seed >= 0:
+		result["seed"] = _round_seed  # the round's seed, as seeded
 	if _queries.size() > 0:
 		result["measures"] = _measures
 	if _errors.size() > 0:
