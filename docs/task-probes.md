@@ -6,11 +6,11 @@ skill ([skills/godot-write-tasks/SKILL.md](../skills/godot-write-tasks/SKILL.md)
 every rule below that can be checked without running the game.
 
 **Pass/fail is deterministic.** A task passes or fails only on checks the checker computes from the running game or
-from the project: `build`, `boot`, `log_absent` and `probe`. A model judge never decides pass/fail, and nothing is
+from the project: `build`, `boot`, `log_absent`, `source_absent` (no line a solution added to the game's text files matches a pattern) and `probe`. A `probe`'s `contact` measure (the grader) reads penetration, tunnelling and the gap at an impact from collision shapes every tick (the write-tasks skill, "Optional contact"); its `track` measure's `unsupported_at_rest` (1.54.0) reads whether bodies at rest are held up by what is under them (the skill, "Optional support at rest"). A model judge never decides pass/fail, and nothing is
 graded from pixel statistics of the game's frames except one: the frame's mean luminance (`screen`, section 2.15),
 whose threshold is always calibrated or relative to the start, so the same machine measures both sides. Judges
 (`judge`, `code_judge`) stay as **non-gating** quality checks (`"required": false`). One probe is read by a model:
-`seen` (section 2.22, Lab game grader 1.13.0), text the visual checks' model reads from a screenshot, for text
+`seen` (section 2.22, the grader), text the visual checks' model reads from a screenshot, for text
 nothing else in the game gives; it is a visual check, counted and switched with the judges, and a task never gates on
 it alone. Nothing in a task reads the agent's tool calls: a task is graded on the game's outcome alone.
 
@@ -119,7 +119,10 @@ thing instead of removing it still pass? If not, move the probe to what the play
   - `args` (optional): the game's command-line arguments for this play instead of the task's `play_args` (`[]`:
     none), at most 16, each `^-?[A-Za-z0-9_.:=,/-]{1,60}$`. An element starting with `-` and a letter is a flag
     (`-scenario`, `-devmenu`); anything else is a value (`2`, `2:quest=bull,6:fell`). They reach the game as its user
-    arguments (`OS.get_cmdline_user_args()`, what follows `--` on the engine's command line), after the probe's own.
+    arguments (`OS.get_cmdline_user_args()`, what follows `--` on the engine's command line). The probe's spec is
+    handed to it in an environment variable it clears before any other script runs, so nothing on the game's command
+    line says it is played for a check (a game whose start names the probe's older `-taskProbe` flag still gets it
+    first, as its own drop-ins read it).
     Never the probe's own (any flag starting with `taskprobe`, any case), and never one that would choose the
     renderer or the frame's size (`--rendering-method`, `--rendering-driver`, `--resolution`, `-size`);
     `tools/validate-game.py` lists what it refuses.
@@ -142,6 +145,27 @@ thing instead of removing it still pass? If not, move the probe to what the play
     instruction asks for a first launch, and changes nothing in how it is played. Never with `after`
     (`tools/validate-game.py` refuses the two together: a play starts either clean or on what others saved). Two
     plays of one name, one `fresh` and one not, differ, and the validator refuses them as any two that differ.
+  - `continues` (optional), **sessions**: the task play whose session this one continues, for an ask about what the
+    game keeps across a quit and a start again (a best score, saved settings, a checkpoint, a slot):
+    `{"name": "second_day", "seconds": 8, "continues": "first_day"}`. On each side the checker clears the save
+    folder (`user://`), plays the named play as a first session (one screenshot, no measures) that quits as a closed
+    window quits (the game gets `NOTIFICATION_WM_CLOSE_REQUEST`, then the tree exits), then launches this play as a
+    new process on the same copy, on what the first session left. A play may continue one that continues another, 4
+    sessions at most, the earliest on the cleared folder. A first session is clean when it ran its time out, or the
+    game quit by its own action (the probe ended at the game's shutdown, exit 0, no crash); one that isn't fails every
+    check of the continuing play, and on the reference it is the task's error, as is a reference whose first session
+    left no file in `user://` (its `logs`, `shader_cache` and `vulkan` folders are the engine's and never count). Never
+    with `after` or `fresh`; the play it names runs after no play; no play names a continuing play in its own
+    `after`. A game that saves only on a menu action needs that action in the first session's inputs.
+  - `first_on_start` (optional, `true` only, with `continues`): the sessions it continues are played on the game as
+    the task began (the start), and the files they left in `user://` are what this play starts from on every side:
+    an ask about loading saves an older version of the game wrote. Never when the start doesn't build.
+  - `saves` (optional): the save files as the play finds them at its launch, after whatever its `continues`, `after`
+    or `fresh` left: `"unreadable"`, each file of `user://` overwritten with a line that is no save (as long as it was,
+    64 bytes at least); `"unwritable"`, `user://` and its files made read-only for the play (the engine's own folders
+    stay writable), so every save the game tries fails, and writable again after it. For an ask such as "a broken
+    save starts a new game" or "the game keeps running when it can't save":
+    `{"name": "broken_slot", "seconds": 8, "continues": "first_day", "saves": "unreadable"}`.
   - `inputs` (at most 400; a play with none leaves the key out), each at time `t` (seconds of play, 0-1200). They reach
     the game as the engine's own input events (`InputEventKey`, `InputEventMouseButton`, `InputEventMouseMotion`,
     `InputEventJoypadButton`, `InputEventJoypadMotion`, `InputEventScreenTouch`, `InputEventScreenDrag`), so the
@@ -220,7 +244,7 @@ thing instead of removing it still pass? If not, move the probe to what the play
       below it whose press climbs to it (a label on a button) is no cover, and one whose mouse filter is `IGNORE` (a
       see-through overlay that takes no press) neither. A control inside an embedded `Window` (`AcceptDialog`,
       `ConfirmationDialog`, `PopupPanel` and the like) is not one of the game window's controls: no click, tap or
-      `widgets` select finds it, here or in the Lab (the miss says `no visible control that takes a click matches
+      `widgets` select finds it, here or in the grader (the miss says `no visible control that takes a click matches
       it`); drive such a dialog by the key it answers to, or draw a dialog a play must click as `Control` panels.
       Otherwise nothing is sent and the click is a miss that says
       `covered by another control`, which neither `optional` nor `disabled` excuses, and `probe.log` names what is
@@ -233,7 +257,7 @@ thing instead of removing it still pass? If not, move the probe to what the play
       `SubViewportContainer`. A click is required unless it says `"optional": true`: `{"t": 2.0, "widget": "ConfirmButton",
       "click": true, "optional": true}` is for a control a game shows only in some states (a confirmation shown only
       when something was saved). When no shown control matches an optional click, nothing is pressed, the play goes
-      on and the click is no miss (the probe still lists it in `inputs_missed`; the checker and the Lab's grader
+      on and the click is no miss (the probe still lists it in `inputs_missed`; the checker and the grader
       leave it out); a control it matches that takes no press is a miss all the same, and so is a button it finds
       shown but disabled, a control it finds scrolled out of its container's view, and one it finds covered. Never mark a click optional to cover one the play needs: a play that makes the state itself
       clicks it as required. A click on a button shown but disabled (one a click would take by its name, class or
@@ -242,13 +266,13 @@ thing instead of removing it still pass? If not, move the probe to what the play
       nothing`), unless the click says `"disabled": true`: `{"t": 3.0, "widget": "Locked Door", "click": true,
       "disabled": true}` is for a button the game disables by design (a locked choice the instruction asks to stay
       locked), and its click lands when that button is shown disabled (the probe still lists it; the checker and the
-      Lab's grader leave it out). A `disabled` click that finds no such button (none matches, or the button is
+      grader's grader leave it out). A `disabled` click that finds no such button (none matches, or the button is
       enabled and pressed) is no excuse: the first is a miss, the second a press like any. A disabled button its
       scroll areas alone hide is scrolled to as any control, and then found shown but disabled; one hidden any other
       way is a miss as any control there, and one something is over is `covered by another control`, which the mark
       doesn't excuse. Mark a click disabled only
       where the instruction says its control must be disabled. **A click no control takes is made on its text as
-      shown** (the Lab's Godot grader, game grader 1.18.0), as a player clicks the words they see: when no Control
+      shown** (the Godot grader, game grader 1.18.0), as a player clicks the words they see: when no Control
       matches it by name, class or caption (none disabled, none scrolled to), the probe reads every text on screen as
       the `ui` measure reads it (a `Label`'s, a `RichTextLabel`'s, a button's or a text field's own text, a `Label3D`
       the camera shows) and also texts side by side on one line read joined left to right (a row drawn as `1`,
@@ -341,7 +365,7 @@ thing instead of removing it still pass? If not, move the probe to what the play
       yaw in degrees (pitch -89 to 89, a negative one looks down), once: a camera rig that sets its own rotation
       every frame turns it back, so place the player with `teleport_to` and `face` where that matters;
     - a touch: `{"t": 1.0, "tap": [0.5, 0.6]}` or `{"t": 2.0, "drag": [{"widget": "MoveStick"}, [0.2, 0.6]], "over":
-      0.3, "hold": 2.0}`, a finger on the screen (section 1.3). Since Lab game grader 1.50.3 a tap or a drag on a
+      0.3, "hold": 2.0}`, a finger on the screen (section 1.3). Since the grader a tap or a drag on a
       widget may say `"optional": true` or `"disabled": true` as a click may, with the same meaning and limits: each
       excuses only its own miss (no shown Control matches it; its button shown but disabled), only on a widget;
     - a stage of a contact: `pin` (an object held ahead of the player or at a point), `damage` (a hit through the
@@ -394,6 +418,37 @@ Every play of the game, the checker's own (look, drive, a boot check's) and a ta
   the game does or prints while it closes reaches a sample, a `log` measure or a `log_absent` check. A game that quits
   by itself ends the play there (`"ended": "shutdown"` in its `probe.json`), with the samples taken until then. A
   crash while the game closes still fails a `boot` check: it reads the whole log.
+
+#### Hidden seeded rounds (`rounds`)
+
+A behaviour the instruction states over a range ("a crate dropped anywhere on the deck stays where it lands", "from
+any of the three lanes") is checked on many instances of it. A task play may declare `rounds`: `count` (2 to 20, the
+rounds a grade plays) and `vary`, 1 to 8 named ranges, each `[low, high]` (a number drawn evenly) or an
+object of `choices` (2 to 20 numbers, words or booleans, one picked evenly). An input value may then be `"$name"`: a
+point's coordinate (`at`, `face`), a teleport's place and `yaw`, an `offset`, a `damage`, a set's `value`. Nowhere
+else: a measure or an expect never names one.
+
+```json
+{"name": "drop_anywhere", "seconds": 6, "every": 0.1,
+ "rounds": {"count": 8, "vary": {"x": [-5.5, 5.5], "depth": [-2.5, 2.5]}},
+ "inputs": [{"t": 1, "pin": {"tag": "crate"}, "hold": 0.2, "at": {"xyz": ["$x", 2, "$depth"]}}]}
+```
+
+The play is played once per round, each from a fresh launch, its `"$name"` values drawn from the round's seed
+(`tools/task_rounds.py`: the same draw in the checker and in the grader), and the game's global random seeded with that
+seed before any script runs (`randi`, `randf`, `randf_range`, `pick_random`, `shuffle`; a `RandomNumberGenerator` the
+game makes keeps its own seed). A probe on the play reads each round alone, against the one line: a literal, or a
+calibrated one made from the median of the start's rounds and of the reference's.
+
+- The task check plays seeds 0 to 7: the reference passes every one of them, the start fails every one.
+- The independent verification pass draws 20 seeds of its own: the reference must pass 95 % of them and the start fail 95 %. A
+  solution's grade draws `count` seeds of its own, never 0 to 7, different on every run; a probe passes there when
+  most of its rounds pass. A game that handles only seeds 0 to 7 (their spots written into its code) passes the task
+  check and fails in the grader.
+- A round whose input didn't land (its staged object never appeared) or that wrote no probe file is drawn again with
+  another seed, twice at most.
+- A rounds play is a probe's alone: no judge plays it, it runs after no play and no play runs `after` it, and a `seen`
+  measure reads none of its rounds.
 
 ### 1.2 Thresholds (`expect`)
 
@@ -1235,7 +1290,7 @@ stays for a widget's own state (a bar's percent, a picture).
 - Words split across labels inside a `rect` (a name over its score, `ADA` and `1200`, or a key and its action drawn
   apart): a `text` measure whose `select` has a `rect` also matches the text elements drawn wholly inside the rect
   joined in reading order (top to bottom, then left to right, one space) when no element alone matches, read as one
-  element that matched, so `"match": "^ADA 1200$"` passes on the two labels (as the Lab's game grader 1.49.0). Nothing
+  element that matched, so `"match": "^ADA 1200$"` passes on the two labels (as the grader). Nothing
   outside the rect is joined, and an element with no size is never joined: draw the rect around the one panel, or over
   the whole frame to read all the visible text at once. A select without a `rect` joins nothing.
 - Whether a readout updates: `"field": "signature"` is one value a sample for everything the `select` picks: each
@@ -1402,7 +1457,7 @@ the stop.
 ```
 
 For text that no widget and no `ui` reading gives: text a script draws itself (a `_draw` with `draw_string`), text a
-shader draws, text baked into a texture or a sprite, a `TextMesh` (section 2.18). In the Lab the named shot is cropped
+shader draws, text baked into a texture or a sprite, a `TextMesh` (section 2.18). In the grader the named shot is cropped
 to `rect`, scaled up and shown to the visual checks' model, the one the judges use, with one fixed prompt that asks it
 to copy every line of text and says nothing of the task: it never sees `match`, `expect`, `describe` or the brief.
 The grader then reads the lines itself. **Read text with `ui` (or `widgets`) first**: they read every sample, exactly,
@@ -1431,7 +1486,7 @@ How it is graded, and its limits:
   animates, a popup fades. A time series is a `ui` reading.
 - **Small text isn't read reliably.** A desktop shot is 960x540; text under about 10 px tall there (about 0.02 of the
   frame's height) may not read. A mobile game's shots are the phone's size and read better.
-- **The start and the reference must each read the same 3 times out of 3.** The Lab's model reads every crop 3 times:
+- **The start and the reference must each read the same 3 times out of 3.** The grader's model reads every crop 3 times:
   on the start and the reference all 3 readings must agree, and the reference must read something the check reads
   (some text; a number for `number`), or the task check reports a task error. On the agent's game the value is the
   one at least 2 of 3 readings give (6 readings when the first 3 disagree); with none, the check fails ("the
@@ -1440,10 +1495,62 @@ How it is graded, and its limits:
   judges when the visual checks are off, and counted in the visual share. A task still needs a required probe besides
   it (section 3).
 - **The local task check asks no model.** It saves the crops of the start and the reference, and the task's writer
-  reads them blind ([task-check.md](task-check.md)): their answer is the two sides' measures, reduced the way the Lab
+  reads them blind ([task-check.md](task-check.md)): their answer is the two sides' measures, reduced the way the grader
   reduces a reading.
 
 `tools/validate-game.py` checks the rules above: a task play, shots it takes, the rect's size, `match` and `agg`.
+
+### 2.24 Scene composition: `frame`, `sight`, `clearance`, `overlap`, `spacing`, `coverage`, `silhouette`
+
+How objects sit together and how the camera frames them, each read as one number (the grader). Framing,
+sight and silhouette read what is **drawn** (a node's visual instances); clearance and overlap read **collision** (the
+physics bodies' shapes); spacing reads places; coverage reads light. Every one is sampled like any measure (`window`,
+`at`, `agg`; default `last`) and none takes `since`. A select that matches more than 64 boxes or objects with shapes
+(1024 parts for a silhouette) has no value that sample, never 0. How to write a scene task with them:
+[scene-composition.md](scene-composition.md).
+
+- **`frame`** `{"probe": "frame", "select": <object select>, "field": F}`: how the game's 3D camera frames what the
+  select matches, by the drawn boxes of its visual instances (27 lattice points inside each box). `on_screen`: the
+  share of the lattice points in view (0-1). `area`: the share of the frame the boxes' outlines cover. `offset`: how
+  far their middle on screen is from the frame's centre (viewport fractions: 0 centred, 0.5 at the middle of an edge).
+  `third`: how far it is from the nearest crossing of the thirds lines. `occluded`: the share of the points in view a
+  ray from the camera finds hidden by a physics body that is neither the selected nodes' nor the player's. Put the
+  camera where the shot is with the play's inputs (`teleport_to` with `face`, `view`) and read it with `at` or a
+  window after them. No value without a 3D camera.
+- **`sight`** `{"probe": "sight", "from": <point>, "to": <object select>, "field": "clear"}`: the share of rays from
+  the point to the lattice points of the target's drawn boxes that no physics body blocks (0-1). The targets, the
+  player and an `object` the point names are seen through. Lift the point to eye height with `offset`.
+- **`clearance`** `{"probe": "clearance", "select": A, "to": B, "field": "distance", "of": "min"}`: each object A
+  selects gives its signed distance (m) to the nearest object B selects (never itself), by their collision shapes; below
+  0 it is how deep they sink into each other. `of` combines the A objects (default `min`: the closest one). A box,
+  sphere or capsule shape is read exactly; a cylinder, convex or concave shape as its box.
+- **`overlap`** `{"probe": "overlap", "select": S, "depth": 0.02, "field": "pairs" | "deepest"}`: of the objects the
+  select matches, `pairs` counts the pairs that sink into each other deeper than `depth` m (default 0.02); `deepest`
+  is how deep the deepest pair sinks (m, 0 when none touch). A node under another matched node is part of it.
+- **`spacing`** `{"probe": "spacing", "select": S, "field": F}` by the objects' places: `nn_min`, `nn_max`,
+  `nn_mean` (m, each one's distance to its nearest neighbour); `nn_spread` (the spread of those distances over their
+  mean: 0 evenly spaced, whatever the spacing); `span` (m, the two furthest apart); `mirror` with `"plane": {"axis":
+  "x", "at": 0}` (m, the worst distance from one's mirror image to the nearest one: 0 symmetric); `inside` with
+  `"box": [x0, z0, x1, z1]` (how many stand in it). Needs two objects (one for mirror and inside); no value when more
+  match than the rows hold (200).
+- **`coverage`** `{"probe": "coverage", "box": [x0, z0, x1, z1], "height": y, "grid": 6, "field": F}`: the light at
+  each point of a `grid` x `grid` lattice over the box at that height (corners and edges included): each shown
+  light's energy times its colour's luminance and Godot's distance and cone attenuation, stopped by a body when it
+  casts shadows, plus a colour ambient. `share` with `"above": L` (the share of points at L or more), `min`, `mean`.
+  The values are Godot's light units: read them on the reference in the task check before choosing `above`.
+- **`silhouette`** `{"probe": "silhouette", "select": S, "field": F}`: the select drawn alone from the game camera,
+  in a view twice as wide and high as the camera's. `drawn` (1 when any of it is), `area` (the share of the frame it
+  covers), `inside` (the share of it inside the frame: 1 when nothing is cut off), `aspect` (its outline's width over
+  its height on screen). It draws, so a play that reads `render` takes none. No value headless.
+
+```json
+{"name": "tower_framed_from_gate", "kind": "probe", "required": true, "weight": 2, "needs": ["boots_clean"],
+ "describe": "Standing at the gate and facing the watchtower, the whole tower is in the frame.",
+ "play": {"name": "gate_view", "seconds": 8, "every": 0.1,
+          "inputs": [{"t": 0.5, "teleport_to": {"tag": "gate"}, "distance": 1.5, "face": {"object": {"tag": "watchtower"}}}]},
+ "measure": {"probe": "frame", "select": {"tag": "watchtower"}, "field": "on_screen", "window": [1, 8], "agg": "min"},
+ "expect": {"op": ">=", "value": 0.9}}
+```
 
 ## 3. What gates, and how a probe fails
 
@@ -1480,18 +1587,18 @@ How it is graded, and its limits:
   the play didn't land: <kind> <target> at <t> s: <why>": what the play read is of a contact that never happened.
   Any input of a task play that didn't land (a named screenshot, an optional click that found nothing and a disabled
   click on its button shown disabled aside)
-  fails every probe of that play on that side, as the Lab's grade reads it ("the play's input did not land: ...");
+  fails every probe of that play on that side, as the grader's grade reads it ("the play's input did not land: ...");
   on the reference it is a **task error**: the task's own fix can't be driven by its play, and the task is invalid.
 - **A select that reads nothing on the reference is a task error.** An `objects`, `widgets`, `components` or `ui`
   probe whose select matches nothing (or nothing with a value for its field) in the whole of the reference's play, a play
   that ran to its end, can be passed by no build: the task is invalid. A measure that reads 0 of nothing (a `count`,
-  or a `widgets` measure's `of` `count`, `any`, `all` or `sum`, as the Lab's grader has it) is not, where 0 passes its
+  or a `widgets` measure's `of` `count`, `any`, `all` or `sum`, as the grader has it) is not, where 0 passes its
   threshold ("the crates are gone"); an `objects` or `components` measure combined by `of` is. A `ui` select that
-  reads nothing is refused by the task check only (local only: the Lab's grader grades it as it measured).
+  reads nothing is refused by the task check only (local only: the grader grades it as it measured).
 - **The same reading on both sides is no pass.** A probe that carries weight, outside `still_works`, and reads the
   same value on the start and the fix measures nothing the change moves, whatever its threshold (a literal too): the
   task check calls it uncalibrated, never a pass (for a literal or a threshold relative to the start, local only: the
-  Lab's grader refuses only a calibrated one). A still-works probe and a weight-0 guard read the same on purpose.
+  grader's grader refuses only a calibrated one). A still-works probe and a weight-0 guard read the same on purpose.
 - **`needs`** names only earlier checks; check names are unique in the task.
 
 ### 3.1 A start that doesn't load: `fails_at_start`
@@ -1551,11 +1658,11 @@ One subject per judge; a rubric item about "every screen" only with plays that o
 The task check asks no model. It plays each `judge` check's plays on the start and on the reference and saves the
 screenshots the judge would be shown: its `shots` evenly spaced ones of each play and every named one, 20 at most, or
 the 6 of `look` and the 8 of `drive` for a check without `plays`, and its `route`, read from each side's own copy (the
-copy the Lab grades: the start's as the no-op, the reference's as the oracle) and played on it. A check that compares
-(`before`, `reference`) has no cap of 20 (the Lab shows it panels of every screenshot) and is shown, beside each side,
-what the Lab's judge sees beside the graded copy: the start's plays as BEFORE (with the route read from that side's
+copy the grader grades: the start's as the no-op, the reference's as the oracle) and played on it. A check that compares
+(`before`, `reference`) has no cap of 20 (the grader shows it panels of every screenshot) and is shown, beside each side,
+what the grader's judge sees beside the graded copy: the start's plays as BEFORE (with the route read from that side's
 copy) and the reference's as REFERENCE (no route), saved as `BEFORE_<play>_<nn>.png` and `REFERENCE_<play>_<nn>.png`
-in that side's folder. Each side's folder also holds `readings.md`: what the Lab's judge prompt states beside the
+in that side's folder. Each side's folder also holds `readings.md`: what the grader's judge prompt states beside the
 pictures (each play's label and inputs, the player's position track and the camera). They go under
 `<task>\judge-shots\<check>\start\` and `reference\`, named `<play>_<nn>.png` in
 the order taken, with `ask.md` (the brief, the question, the rubric, what each picture is) and a blind copy:
@@ -1585,10 +1692,10 @@ Before any agent is given a task, the checker grades the start and the fix with 
 - a no-op scores zero: no check the start passes carries weight, so build, boot and `still_works` checks take
   `"weight": 0`, as does any other check true of the start, a `log_absent`, `file_exists` or `package` check, a probe
   or a `judge` the start passes, `"required": false` ones included (the score is the weighted share of every check
-  passed, as the Lab scores a no-op);
+  passed, as the grader scores a no-op);
 - every required `still_works` probe passes at the start;
 - every calibrated probe, required or not, measures differently on the start and the fix (a probe that can't be
-  calibrated stops the Lab's check of the task, whichever it is), and so does every probe that carries weight outside
+  calibrated stops the grader's check of the task, whichever it is), and so does every probe that carries weight outside
   `still_works`, whatever its threshold;
 - no probe is a task error (section 3): a select that reads nothing on the fix, a task play whose input doesn't land on
   the fix;
@@ -1596,10 +1703,10 @@ Before any agent is given a task, the checker grades the start and the fix with 
   saves (section 3.2), passes on the fix and, on the start, fails its `asked_` items and passes its `keep_` items
   (the one look judge, `looks_as_asked`; an older task's judge in `still_works` passes on both, any other fails every
   required item); an item the pictures don't show scores 0;
-- no `code_judge` is required (a model reads the change in the Lab, and nothing checks it before; local only: the
-  Lab's grader runs a required one);
+- no `code_judge` is required (a model reads the change in the grader, and nothing checks it before; local only: the
+  grader's grader runs a required one);
 - every required `seen` probe, read by the task's writer from the crops the check saves (section 2.22), fails on the
-  start and passes on the fix; in the Lab its readings of both must also agree 3 times out of 3.
+  start and passes on the fix; in the grader its readings of both must also agree 3 times out of 3.
 
 Run every check before the task is submitted, on both sides, and read what it measured: it fails on the start and
 passes on the fix, the play's inputs landed (`inputs_missed` empty, `probe.log`), the select matched something (the
@@ -1692,3 +1799,13 @@ check is not run; a run on an invalid task is void.
   reached.
 - **A budget is read where the game is heaviest.** A `render` reading is of the frames a play drew: teleport to the
   view the budget is about and read `max` over a window there, in a play of its own.
+
+## Consecutive frames
+
+A `frames` measure reads the drawn frame on each rendered frame from `from` seconds until it has
+`count` frames (default 120). The `rect` covers a normalized viewport region [left, top, right, bottom].
+`changed_max` and `changed_mean` are the largest and mean share of pixels whose largest RGB channel
+change exceeds `diff` (default 8 of 255) between two frames. `step_max`, `drop_max` and `rise_max` report
+the largest relative brightness changes. `luma_mean`, `luma_min`, `luma_max`, `swing`, `r`, `g`, `b`,
+`red_over_green` and `frames` describe the captured sequence. `gap` compares mean RGB against a second
+rectangle in `against`. Use the default `last` aggregate for the completed sequence.

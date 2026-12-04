@@ -201,7 +201,7 @@ class Grades(unittest.TestCase):
         start = grade(task, "start", side("start", FakeProject(measuring(-5)), task))
         self.assertEqual([c["passed"] for c in start["checks"]], [True, True, True, False])
         self.assertEqual([c["detail"] for c in start["checks"][:2]], ["built", "ran 10 s with no crash or fatal error"],
-                         "a check that carries weight is run on the start: the Lab scores a no-op on it")
+                         "a check that carries weight is run on the start: the grader scores a no-op on it")
         weightless = task_with({"kind": "build", "name": "player_builds", "weight": 0},
                                {"kind": "log_absent", "name": "no_errors", "pattern": "SCRIPT ERROR", "weight": 0},
                                {"kind": "file_exists", "name": "has_save", "glob": "saves/*.json"},
@@ -252,7 +252,7 @@ def first_row(task, mode, start, reference):
 
 
 class TaskErrors(unittest.TestCase):
-    """What no version of the game can be graded by, as the Lab's grade reads it: a select that reads nothing on the
+    """What no version of the game can be graded by, as the grader's grade reads it: a select that reads nothing on the
     reference, a task play whose input doesn't land on the reference."""
 
     def test_a_select_that_reads_nothing_on_the_reference_is_a_task_error(self):
@@ -280,7 +280,7 @@ class TaskErrors(unittest.TestCase):
         self.assertIn("the task's own fix fails it", detail)
 
     def test_only_a_count_or_a_widgets_combination_reads_0_of_nothing(self):
-        """As the Lab's Godot grader (probes.zero_when_none): an objects measure combined by `any` that reads nothing on
+        """As the Godot grader (probes.zero_when_none): an objects measure combined by `any` that reads nothing on
         the reference is a task error even where 0 would pass; a widgets one is "not shown"."""
         def task(kind):
             return task_with(probe(measure={"probe": kind, "select": {"name": "Crate*"},
@@ -337,7 +337,7 @@ class TaskErrors(unittest.TestCase):
                         "a named screenshot not taken changes nothing the game did")
 
     def test_a_miss_fails_the_plays_first_check_and_skips_its_others(self):
-        """The gate rule (the Lab's game grader 1.42.0): one input that didn't land is one failed check; the play's
+        """The gate rule (the grader): one input that didn't land is one failed check; the play's
         later checks are skipped and out of the no-op's score."""
         tap = {"name": "open_menu", "seconds": 5, "inputs": [{"t": 2, "widget": "Begin", "click": True}]}
         y = {"probe": "player", "field": "y", "agg": "max"}
@@ -355,7 +355,7 @@ class TaskErrors(unittest.TestCase):
         self.assertEqual(verdict.noop_score(task, {"checks": rows})[0], 0.0)
 
     def test_a_marked_touch_is_excused_only_for_its_own_reason(self):
-        """(Lab game grader 1.50.3) a tap or drag on a widget may be `optional` (no shown Control matches it) or
+        """(the grader) a tap or drag on a widget may be `optional` (no shown Control matches it) or
         `disabled` (its button shown but disabled), as a click may; each excuses its own why alone, and an unmarked
         touch at the same time and widget keeps the miss."""
         absent = {"t": 1.5, "kind": "tap", "target": "Confirm", "why": "no visible widget matches 'Confirm'"}
@@ -406,7 +406,7 @@ class TaskErrors(unittest.TestCase):
         self.assertIn("the play's input did not land: click Confirm at 0.5 s", detail)
 
     def test_a_click_no_control_takes_is_made_on_its_text_shown_in_one_place(self):
-        """A click no Control takes by name, class or caption is made on its text as shown (the Lab's Godot grader,
+        """A click no Control takes by name, class or caption is made on its text as shown (the Godot grader,
         game grader 1.18.0): the probe tries it before the NO_CONTROL miss, holds the left button TEXT_PRESS, and the
         inputs after it wait for the release; text shown in two places or more is a miss that `optional` doesn't
         excuse, since it is not check.NO_CONTROL."""
@@ -440,7 +440,7 @@ class TaskErrors(unittest.TestCase):
         self.assertIn("the play's input did not land: click Shop at 1 s", detail)
 
     def test_the_probe_plays_up_to_the_schemas_longest_play(self):
-        """A task play lasts up to 1200 s (the schema's, the Lab game grader 1.18.0's): the probe plays a spec's seconds
+        """A task play lasts up to 1200 s (the schema's, the the grader's): the probe plays a spec's seconds
         that long and holds a touch's hold and spread, a teleport's hold and a pin's hold to it."""
         root = Path(check.__file__).parents[2]
         schema = json.loads((root / "docs" / "schemas" / "game-task.schema.json").read_text(encoding="utf-8"))
@@ -1024,7 +1024,7 @@ class FakeMachine:
     def __init__(self, editor="C:/root/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe", answer=None, code=0):
         self.editor, self.answer, self.code, self.jobs = Path(editor), answer, code, []
 
-    def job(self, label, argv, cwd, timeout, gpu=False):
+    def job(self, label, argv, cwd, timeout, gpu=False, env=None):
         argv = [str(a) for a in argv]
         self.jobs.append({"label": label, "argv": argv, "cwd": Path(cwd), "timeout": timeout, "gpu": gpu})
         output = self.answer(argv, Path(cwd)) if self.answer else ""
@@ -1091,7 +1091,7 @@ def playing(tmp, wrote='{"format": "godot-probe/1", "ended": "time"}'):
 class Plays(unittest.TestCase):
     def test_a_long_play_gets_its_own_seconds_and_the_margin_to_run(self):
         """A task play may last 1200 s: a play's timeout is its seconds and check.PLAY_MARGIN plus its waits, as the
-        Lab's Godot grader times it (no 1800 s floor); --timeout, when given, takes its place."""
+        grader's Godot grader times it (no 1800 s floor); --timeout, when given, takes its place."""
         timeouts = []
 
         class Timed(FakeProject):
@@ -1100,7 +1100,7 @@ class Plays(unittest.TestCase):
                 return super().play(seconds, shots, timeout, **kw)
 
         played = side("reference", Timed(), task_with(probe()))
-        played.timeout = None  # no --timeout: the Lab's
+        played.timeout = None  # no --timeout: the grader's
         played._play("play_longest", 1200, 1, waits=30.5)
         played._play("play_short", 20, 1, waits=2)
         played._play("play_plain", 20, 1)
@@ -1110,7 +1110,7 @@ class Plays(unittest.TestCase):
                                     20 + check.PLAY_MARGIN, 60 + 2])
 
     def test_the_build_and_export_limits_are_the_labs(self):
-        """A build may run 1800 s by default and a release export twice its build's limit, as the Lab's grader."""
+        """A build may run 1800 s by default and a release export twice its build's limit, as the grader."""
         self.assertEqual(check.BUILD_TIMEOUT, 1800)
         import inspect
         self.assertEqual(inspect.signature(check.check_task).parameters["build_timeout"].default, 1800)

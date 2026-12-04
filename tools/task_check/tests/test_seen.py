@@ -1,4 +1,4 @@
-"""A `seen` probe in the local task check: the crop as the Lab crops it, the writer's answer read with the Lab's own
+"""A `seen` probe in the local task check: the crop as the grader crops it, the writer's answer read with the grader's own
 reduction, the crops and the blind copy saved, and answers kept across checks while their crops stay the same. Godot
 is faked; nothing asks a model."""
 
@@ -110,7 +110,7 @@ class Read(unittest.TestCase):
         self.assertEqual(self.value({}, ["SCORE 1,250"]), (1250.0, None))
         self.assertEqual(self.value({"read": "clock"}, ["TIME 1:05.5"]), (65.5, None))
         self.assertEqual(self.value({"read": "text", "match": r"COMBO\s+x3"}, ["COMBO   x3"]), (1.0, None),
-                         "white space made one, as the Lab normalises a reading")
+                         "white space made one, as the grader normalises a reading")
         self.assertEqual(self.value({"read": "text", "match": "COMBO"}, ["combo"]), (0.0, None))
         self.assertEqual(self.value({"read": "text", "match": "COMBO"}, []), (0.0, None), "the start may read nothing")
 
@@ -152,7 +152,7 @@ class Played(FakeProject):
         self.seed = seed
 
     def play(self, seconds, shots, timeout, scene=None, inputs=None, queries=None, args=(), every=None, player=None,
-             keep_saves=False):
+             keep_saves=False, **host):
         found = super().play(seconds, shots, timeout, scene, inputs, queries, args, every, player, keep_saves)
         for i in inputs or []:
             if "shot" in i:

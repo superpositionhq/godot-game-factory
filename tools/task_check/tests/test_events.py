@@ -139,7 +139,7 @@ class ShotWhen(unittest.TestCase):
                 editor = Path("godot_console.exe")
                 heavy = False
 
-                def job(self, label, argv, cwd, timeout, gpu=False):
+                def job(self, label, argv, cwd, timeout, gpu=False, env=None):
                     spec = json.loads(Path(argv[argv.index("-taskProbe") + 1]).read_text(encoding="utf-8"))
                     specs.append(spec)
                     return godot.Result(0, "", 1.0)

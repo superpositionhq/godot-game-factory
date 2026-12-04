@@ -668,7 +668,7 @@ class MoreFairReadings(unittest.TestCase):
         grade = check.Grade(task, "reference", reference, reference, {})
         passed, detail = grade.check(first_check(task))
         self.assertFalse(passed, "the reference's miss makes the task INVALID: no reading passes it")
-        self.assertTrue(detail.startswith("task error: "), "the Lab's grade makes it the task's error")
+        self.assertTrue(detail.startswith("task error: "), "the grader's grade makes it the task's error")
         self.assertIn("an input did not land (damage", detail)
 
     def test_the_world_and_an_object_read_what_a_contact_leaves(self):
@@ -709,7 +709,7 @@ class MoreFairReadings(unittest.TestCase):
         self.assertFalse(probes.hears(plays["quiet"]) or probes.hears(None))
         specs = []
 
-        def job(label, argv, cwd, timeout, gpu=False):
+        def job(label, argv, cwd, timeout, gpu=False, env=None):
             specs.append(json.loads(Path(str(argv[argv.index("-taskProbe") + 1])).read_text(encoding="utf-8")))
             return types.SimpleNamespace(exit_code=0, timed_out=False, output="", seconds=1.0, waited=0.0)
 

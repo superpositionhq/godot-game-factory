@@ -49,7 +49,7 @@ class Shooting(FakeProject):
     """A fake project whose plays also write their screenshots: shot_NN.png, and shot_<name>.png per `shot` input."""
 
     def play(self, seconds, shots, timeout, scene=None, inputs=None, queries=None, args=(), every=None, player=None,
-             keep_saves=False):
+             keep_saves=False, **host):
         self.plays.append({"seconds": seconds, "shots": shots, "scene": scene, "inputs": inputs, "queries": queries,
                            "args": list(args), "every": every, "player": player})
         named = [f"shot_{i['shot']}.png" for i in inputs or [] if "shot" in i]
@@ -201,7 +201,7 @@ class Saved(unittest.TestCase):
                 self.assertEqual((sides[name].project.plays[-1]["seconds"], sides[name].project.plays[-1]["shots"]),
                                  (10, 8), "4 s past its last input, 10 s at least, 8 screenshots")
             self.assertEqual(len(record["sides"]["start"]), 6 + 8 + 6, "20 pictures a side at most: the route's last "
-                             "two left out, as the Lab cuts them")
+                             "two left out, as the grader cuts them")
             self.assertIn("route_01.png", record["sides"]["reference"])
             self.assertIn("read from each side's own copy", (Path(tmp) / "door_looks_open" / "ask.md").read_text())
             said = (Path(tmp) / "door_looks_open" / "reference" / judges.READINGS).read_text()
@@ -210,7 +210,7 @@ class Saved(unittest.TestCase):
 
     def test_a_comparing_judge_is_shown_before_and_reference_beside_each_side_as_the_lab_shows_them(self):
         """BEFORE: the start's plays, with the route read from the side graded; REFERENCE: the reference's plays,
-        never a route; every screenshot (no cap of 20: the Lab shows panels); the readings labelled by side."""
+        never a route; every screenshot (no cap of 20: the grader shows panels); the readings labelled by side."""
         task = task_with(probe(), judge(route="Tests/route.json", before=True, reference=True))
         sides = self.sides(task)
         route = [{"t": 1, "key": "<Keyboard>/w", "press": True}, {"t": 3, "key": "<Keyboard>/w", "press": False}]
@@ -376,7 +376,7 @@ class Whole(unittest.TestCase):
                 names = [p.name for p in (base / folder).iterdir() if p.suffix == ".png"]
                 self.assertEqual(len([n for n in names if not n.startswith("REFERENCE_")]), 5, folder)
                 self.assertEqual(len([n for n in names if n.startswith("REFERENCE_")]), 5,
-                                 f"{folder}: the reference beside it, as the Lab's comparing judge sees it")
+                                 f"{folder}: the reference beside it, as the grader's comparing judge sees it")
             self.assertTrue((base / "ask.md").is_file())
             self.score(tmp, {"door_open": 0, "lit": 1}, {"door_open": 1, "lit": 1})
             self.assertEqual((self.run_check(tmp)["verdict"]), "VALID")

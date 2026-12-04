@@ -10,7 +10,7 @@ For one task and each run:
    always), with the machine's recording hooks off (GGF_NO_RECORDING, and UGF_NO_RECORDING and GF_NO_RECORDING for
    another factory's hooks on the same machine). Its transcript is kept.
 3. The workspace is graded as a solution: its build outputs and .godot removed, the task probe added, built fresh,
-   played, every check but judges and seen probes (a model's reading in the Lab: not asked, and left out of the
+   played, every check but judges and seen probes (a model's reading in the grader: not asked, and left out of the
    number) run against the thresholds the start and the reference (a package check exports and boots its release)
    give (both built and measured once for all runs, before the first agent starts, and deleted then: the reference copy
    is the answer, and it would lie two folders above the agent's). Each `judge` check's plays are then played on the
@@ -376,7 +376,11 @@ def try_task(repo, task, raw, scratch, out_dir, agent, exe, runs=1, model=None, 
             seeds.materialize(repo, sha, scratch / label)
             sides[label], machines[label] = side(label, scratch / label, task, direct, timeout, build_timeout, evidence,
                                                  log)
+            sides[label].commit = (repo, sha)  # read from the commit itself (source.committed)
         start, reference = sides["start"], sides["reference"]
+        flag = seeds.names_flag(repo, shas["commit"])  # (an older game's drop-ins read the probe's flag: it keeps it)
+        for found in sides.values():
+            found.flag, found.start_side = flag, start
         if not start.built() and tasks.fails_at_start(task) is None:
             return finish("ERROR", [f"the start doesn't build: {start.why_unbuilt()} (run task-check.py first)"])
         if not reference.built():
@@ -440,6 +444,7 @@ def try_task(repo, task, raw, scratch, out_dir, agent, exe, runs=1, model=None, 
                 for d in BUILT:  # (one the agent made a link goes as the link: seeds.remove never follows one)
                     seeds.remove(folder / d)
                 tried, _ = side(label, folder, task, direct, timeout, build_timeout, evidence, log)
+                tried.flag, tried.start_side = flag, start
                 grade = check.Grade(task, "reference", start, reference, thresholds, side=tried).run()
             except (seeds.WrongEngine, FileNotFoundError, RuntimeError) as exc:  # engine version or project changed
                 if isinstance(exc, godot.MachineError) and not isinstance(exc, godot.BuildStopped):
@@ -526,9 +531,9 @@ def main(argv=None):
     parser.add_argument("--direct", action="store_true",
                         help="run Godot directly, not through the machine's godot-heavy.ps1 slots")
     parser.add_argument("--timeout", type=int, default=None,
-                        help="seconds a play may run (default: its own seconds and 300, as the Lab's grader)")
+                        help="seconds a play may run (default: its own seconds and 300, as the grader)")
     parser.add_argument("--build-timeout", type=int, default=check.BUILD_TIMEOUT,
-                        help="seconds a build may run (default 1800, the Lab's; a release export gets twice it)")
+                        help="seconds a build may run (default 1800, the grader's; a release export gets twice it)")
     parser.add_argument("--no-judge-shots", dest="judge_shots", action="store_false",
                         help="don't play judge checks' plays or save their screenshots (by default each judge check's "
                              "screenshots of the agent's game are saved under <task>/run<N>/judge-shots/ to be looked "

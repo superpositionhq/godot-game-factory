@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+import task_rounds  # tools/task_rounds.py (the checker runs with tools/ on its path)
+
 from . import check, godot, judges, seeds, seen, settle, tasks
 
 USAGE = __doc__
@@ -132,18 +134,34 @@ def main(argv=None):
     parser.add_argument("--direct", action="store_true",
                         help="run Godot directly, not through the machine's godot-heavy.ps1 slots")
     parser.add_argument("--timeout", type=int, default=None,
-                        help="seconds a play may run (default: its own seconds and 300, as the Lab's grader)")
+                        help="seconds a play may run (default: its own seconds and 300, as the grader)")
     parser.add_argument("--build-timeout", type=int, default=check.BUILD_TIMEOUT,
-                        help="seconds a build may run (default 1800, the Lab's; a release export gets twice it)")
+                        help="seconds a build may run (default 1800, the grader's; a release export gets twice it)")
+    parser.add_argument("--as-solution", action="store_true",
+                        help="grade the task's reference as a solution's grade is made: a check on a play with rounds "
+                             "passes when 80 percent of its rounds pass (the grader's grade), not 95 percent (what a "
+                             "task's reference is held to); to grade a delivered game, name its commit as the "
+                             "reference of a copy of the task")
     parser.add_argument("--no-judge-shots", dest="judge_shots", action="store_false",
                         help="don't play judge checks' plays or save their screenshots (by default each judge check's "
                              "screenshots of the start and the reference are saved under <task>/judge-shots/ to be "
                              "looked at)")
+    parser.add_argument("--seeds", default=None, metavar="SEEDS",
+                        help="the seeds a play with rounds is played on instead of the writer's 0-7: a range or a list "
+                             "(8-39, or 8,9,40); a fresh pool shows whether the reference passes rounds it wasn't tuned "
+                             "on. The pass rule is unchanged: the reference passes 95 percent of them, the start fails 95 "
+                             "percent, and each probe's detail says how many passed")
     parser.add_argument("--settle", action="store_true",
                         help="play nothing: settle each task's kept run in --out on the answers written for that run's "
                              "own judge pictures and seen crops (bound to them by their hashes and file times), and "
                              "write its final verdict (docs/task-check.md, \"Settling a run\")")
     args = parser.parse_args(argv)
+    if args.seeds is not None:
+        try:
+            task_rounds.SEEDS = task_rounds.parse_seeds(args.seeds)
+        except ValueError as exc:
+            parser.error(str(exc))
+    check.AS_SOLUTION = args.as_solution
 
     repo = Path(args.repo).resolve()
     if not (repo / ".git").exists():

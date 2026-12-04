@@ -63,7 +63,7 @@ const UNREAD := "its event can't be read (probe.log)"  ## a shot whose event's q
 const PLAY_SECONDS := 1200.0  ## the longest task play (the schema's): a touch's hold, a drag's spread, a teleport's or pin's hold
 const WARM := 0.2  ## seconds before an input's time from which its has.lit selects are looked at every frame
 const LIT_WAIT := 1.0  ## seconds an input whose has.lit select waits for a part's first drawing is held back at most
-const TEXT_PRESS := 0.1  ## seconds a click made on its text as shown holds the left button down (the Lab's, Unreal's)
+const TEXT_PRESS := 0.1  ## seconds a click made on its text as shown holds the left button down (the grader's, Unreal's)
 
 var probe: Node
 var rows: Array[Dictionary] = []
@@ -93,6 +93,9 @@ var _wait_frames := 0
 var _wait_start := 0
 var _again: Dictionary = {}  # a click or a tap whose Control was scrolled into view: sent once more in the next frame
 var _text_click: Dictionary = {}  # a click made on its text as shown: {row, label, up (-1 before the press)}
+var _down: Dictionary = {}  # the controls held (a key, a button, an axis off rest): their paths, lower-cased
+var _sent_seen := 0  # `sent` when acting last looked
+var _acted_frame := -1
 var _awaited: Array[Dictionary] = []  # shots waiting for their event: {name, t, until, field, of, op, value, match, query}
 
 
@@ -471,8 +474,22 @@ func _key(code: Key, down: bool, side: KeyLocation = KEY_LOCATION_UNSPECIFIED) -
 	_parse(event)
 
 
+func acting(elapsed: float) -> bool:
+	## (the grader) whether the play is acting on the game now: a control held, an input sent in the frame
+	## before, a finger down, a mouse move or a click under way, the player or an object held in place (a track's input)
+	if sent != _sent_seen:
+		_acted_frame = Engine.get_physics_frames()
+	_sent_seen = sent
+	return _acted_frame == Engine.get_physics_frames() or not _down.is_empty() or _buttons != 0 or not _touching.is_empty() or not _moves.is_empty() \
+		or not _clicks.is_empty() or not _pins.is_empty() or elapsed < _hold_until
+
+
 func _control(path: String, value: float, is_axis: bool) -> void:
 	## a control's value: a key or a button pressed or released, or an axis set
+	if value != 0.0:
+		_down[path.to_lower()] = true
+	else:
+		_down.erase(path.to_lower())
 	if touch_play and path.to_lower() == BACK:
 		# a phone has no Escape key: in a mobile game's play the control is the phone's back button, sent as it
 		# reaches a game: the window's request (which quits a game that left quit_on_go_back on, as on a phone), its
@@ -619,7 +636,7 @@ func _click(row: Dictionary, _elapsed: float, again: bool = false) -> void:
 
 
 func _click_text(row: Dictionary, want: String) -> bool:
-	## no Control takes the click: the player clicks the words they see (the Lab's Godot grader, game grader 1.18.0,
+	## no Control takes the click: the player clicks the words they see (the Godot grader, game grader 1.18.0,
 	## as Unreal's ClickText), whatever shows them (a Label or any Control's own text, a Label3D the camera shows, texts
 	## side by side on one line read joined: UiScan.by_shown_text). Exactly one place must read it: the pointer goes to
 	## its centre as a cursor input moves it, the left button goes down in the next frame and up TEXT_PRESS later

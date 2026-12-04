@@ -1,0 +1,36 @@
+{
+  "seconds": 4,
+  "shots": 0,
+  "every": 0.1,
+  "scene": "res://scenes/Market.tscn",
+  "inputs": [
+    {
+      "t": 0.5,
+      "teleport_to": {
+        "tag": "gate"
+      },
+      "distance": 1.5,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "face": {
+        "xyz": [
+          0,
+          1.7,
+          0
+        ]
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "q45faa8bb11",
+      "kind": "silhouette",
+      "select": {
+        "tag": "watchtower"
+      }
+    }
+  ]
+}
