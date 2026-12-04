@@ -181,6 +181,22 @@ def measure(m):
     elif kind == "seen":  # read from a named shot (seen.py), not by the probe
         for k in ("rect", "match", "agg"):
             out.setdefault(k, None)
+    elif kind == "track":  # (Lab game grader 1.52.0) its objects followed every physics frame
+        out["select"] = select(out["select"])
+        out.setdefault("of", "max")
+        out.setdefault("window", None)
+        out.setdefault("settle", 1.0)
+        out.setdefault("noise", 0.002)
+    elif kind == "contact":  # (Lab game grader 1.53.0) its a bodies read against b every tick
+        out["a"] = select(out["a"])
+        out["b"] = {"static": True} if out["b"].get("static") else select(out["b"])
+        out.setdefault("of", None)
+        out.setdefault("window", None)
+        out["since"] = event(out["since"]) if out.get("since") is not None else None
+    elif kind == "agree":  # (1.52.0) two sampled measures read together
+        out["a"], out["b"] = measure(out["a"]), measure(out["b"])
+        out.setdefault("lag", 0)
+        out.setdefault("window", None)
     return out
 
 
