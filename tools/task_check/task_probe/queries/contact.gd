@@ -4,9 +4,9 @@ extends "../query.gd"
 ## first 16 its select matches at that frame). Each sample lists the frames since the one before.
 ## rows: {"name", "frames": [[t, depth, size, gap, tunnel, step], ...]} in metres (contacts.py): depth, how far its shapes are
 ## sunk into a b shape; size, its smallest extent; gap, how far its shapes are from the nearest b shape along the line
-## between their centres (null with b static); tunnel, 1 when its shapes, moved from where they were at the last frame
-## they touched no b shape (the frame before, or before a touch of at most TOUCHED frames) to where they are, cross a b
-## shape, touching none now: it passed through b between frames; step, how far it moved since the frame before. Its shapes are its collision shapes as the game made them,
+## between their centres (null with b static); tunnel, 1 when the path of a shape's centre from where it was at the last
+## frame it touched no b shape (the frame before, or before a touch of at most TOUCHED frames) to where it is crosses a b
+## shape, touching none now: it passed through b between frames (a turn never reads as one); step, how far it moved since the frame before. Its shapes are its collision shapes as the game made them,
 ## read even when disabled; a body with none is read by its drawn bounds.
 
 const MAX_BODIES := 16  # checks.CONTACT_BODIES
@@ -230,13 +230,22 @@ func _gap(space: PhysicsDirectSpaceState3D, shapes: Array, own: Array[RID], targ
 	return best
 
 
-func _crosses(space: PhysicsDirectSpaceState3D, shape: Shape3D, before: Transform3D, now: Transform3D, own: Array[RID],
-		targets: Array) -> bool:
-	## whether the shape, moved from where it was to where it is, crosses a b shape on the way
-	var motion := now.origin - before.origin
-	if motion.length() < MARGIN:
+func _crosses(space: PhysicsDirectSpaceState3D, _shape: Shape3D, before: Transform3D, now: Transform3D,
+		own: Array[RID], targets: Array) -> bool:
+	## whether the path of the shape's centre from where it was to where it is crosses a b shape (its turn on the way left
+	## out: a body tumbling beside a surface never moves its centre across it), bodies that are not b passed through
+	if now.origin.distance_to(before.origin) < MARGIN:
 		return false
-	return _cast(space, shape, before, motion, own, targets) < 1.0
+	var exclude: Array[RID] = own.duplicate()
+	for _i in SKIPS:
+		var q := PhysicsRayQueryParameters3D.create(before.origin, now.origin, ALL_LAYERS, exclude)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return false
+		if _is_b(hit.get("collider"), targets):
+			return true
+		exclude.append(hit.get("rid"))
+	return false
 
 
 func sample(_t: float, sample: Dictionary) -> void:
