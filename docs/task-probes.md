@@ -119,7 +119,10 @@ thing instead of removing it still pass? If not, move the probe to what the play
   - `args` (optional): the game's command-line arguments for this play instead of the task's `play_args` (`[]`:
     none), at most 16, each `^-?[A-Za-z0-9_.:=,/-]{1,60}$`. An element starting with `-` and a letter is a flag
     (`-scenario`, `-devmenu`); anything else is a value (`2`, `2:quest=bull,6:fell`). They reach the game as its user
-    arguments (`OS.get_cmdline_user_args()`, what follows `--` on the engine's command line), after the probe's own.
+    arguments (`OS.get_cmdline_user_args()`, what follows `--` on the engine's command line). The probe's spec is
+    handed to it in an environment variable it clears before any other script runs, so nothing on the game's command
+    line says it is played for a check (a game whose start names the probe's older `-taskProbe` flag still gets it
+    first, as its own drop-ins read it).
     Never the probe's own (any flag starting with `taskprobe`, any case), and never one that would choose the
     renderer or the frame's size (`--rendering-method`, `--rendering-driver`, `--resolution`, `-size`);
     `tools/validate-game.py` lists what it refuses.
@@ -142,6 +145,27 @@ thing instead of removing it still pass? If not, move the probe to what the play
     instruction asks for a first launch, and changes nothing in how it is played. Never with `after`
     (`tools/validate-game.py` refuses the two together: a play starts either clean or on what others saved). Two
     plays of one name, one `fresh` and one not, differ, and the validator refuses them as any two that differ.
+  - `continues` (optional), **sessions**: the task play whose session this one continues, for an ask about what the
+    game keeps across a quit and a start again (a best score, saved settings, a checkpoint, a slot):
+    `{"name": "second_day", "seconds": 8, "continues": "first_day"}`. On each side the checker clears the save
+    folder (`user://`), plays the named play as a first session (one screenshot, no measures) that quits as a closed
+    window quits (the game gets `NOTIFICATION_WM_CLOSE_REQUEST`, then the tree exits), then launches this play as a
+    new process on the same copy, on what the first session left. A play may continue one that continues another, 4
+    sessions at most, the earliest on the cleared folder. A first session is clean when it ran its time out, or the
+    game quit by its own action (the probe ended at the game's shutdown, exit 0, no crash); one that isn't fails every
+    check of the continuing play, and on the reference it is the task's error, as is a reference whose first session
+    left no file in `user://` (its `logs`, `shader_cache` and `vulkan` folders are the engine's and never count). Never
+    with `after` or `fresh`; the play it names runs after no play; no play names a continuing play in its own
+    `after`. A game that saves only on a menu action needs that action in the first session's inputs.
+  - `first_on_start` (optional, `true` only, with `continues`): the sessions it continues are played on the game as
+    the task began (the start), and the files they left in `user://` are what this play starts from on every side:
+    an ask about loading saves an older version of the game wrote. Never when the start doesn't build.
+  - `saves` (optional): the save files as the play finds them at its launch, after whatever its `continues`, `after`
+    or `fresh` left: `"unreadable"`, each file of `user://` overwritten with a line that is no save (as long as it was,
+    64 bytes at least); `"unwritable"`, `user://` and its files made read-only for the play (the engine's own folders
+    stay writable), so every save the game tries fails, and writable again after it. For an ask such as "a broken
+    save starts a new game" or "the game keeps running when it can't save":
+    `{"name": "broken_slot", "seconds": 8, "continues": "first_day", "saves": "unreadable"}`.
   - `inputs` (at most 400; a play with none leaves the key out), each at time `t` (seconds of play, 0-1200). They reach
     the game as the engine's own input events (`InputEventKey`, `InputEventMouseButton`, `InputEventMouseMotion`,
     `InputEventJoypadButton`, `InputEventJoypadMotion`, `InputEventScreenTouch`, `InputEventScreenDrag`), so the

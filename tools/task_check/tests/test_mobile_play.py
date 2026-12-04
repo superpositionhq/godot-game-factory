@@ -17,7 +17,7 @@ class FakeMachine:
     def __init__(self):
         self.specs, self.argvs = [], []
 
-    def job(self, label, argv, cwd, timeout, gpu=False):
+    def job(self, label, argv, cwd, timeout, gpu=False, env=None):
         argv = [str(a) for a in argv]
         self.argvs.append(argv)
         self.specs.append(json.loads(Path(argv[argv.index("-taskProbe") + 1]).read_text(encoding="utf-8")))

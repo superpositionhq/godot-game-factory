@@ -60,10 +60,11 @@ Plays and inputs:
   judge's own plays); the validator refuses a name that is none (`look` and `drive` are none), a name twice, the play
   itself, a cycle, and two names of which neither runs after the other through its own `after`
   (`play_after_errors`). `fresh`: true or left out; the play starts with the game's saved data cleared, as every play
-  without `after` does, and the validator refuses it beside `after` (`task_play_errors`).
-- Play arguments (`play_args`, a play's `args`): each `^-?[A-Za-z0-9_.:=,/-]{1,60}$`, at most 16. They follow `--` and
-  the probe's own `-taskProbe <spec>` on the command line, so the engine never reads one as its own flag: the game
-  reads them with `OS.get_cmdline_user_args()`. The validator refuses the probe's own (any flag starting with
+  without `after` does, and the validator refuses it beside `after` (`task_play_errors`). `continues`,
+  `first_on_start` and `saves`: a play's sessions (section 4, "Sessions"; `session_errors`).
+- Play arguments (`play_args`, a play's `args`): each `^-?[A-Za-z0-9_.:=,/-]{1,60}$`, at most 16. They follow `--` on
+  the command line (after the probe's own `-taskProbe <spec>`, for a game whose start names that flag: section 5), so
+  the engine never reads one as its own flag: the game reads them with `OS.get_cmdline_user_args()`. The validator refuses the probe's own (any flag starting with
   `taskprobe`, any case) and a flag that would choose the renderer or the frame's size (`--rendering-method`,
   `--rendering-driver`, `--resolution`, `-size`).
 - Inputs (section 4): `key` (key and axis rows) is a control path,
@@ -582,6 +583,18 @@ probe.json, closes probe.log, prints the play's end into the game's log (`PLAY_E
 `NOTIFICATION_WM_CLOSE_REQUEST` down the tree and asks the engine to quit: a game that saves when it is closed has
 saved for the play after it, and what it prints meanwhile is read by no check (section 3, "log").
 
+Sessions (`check.Side._session_play`, `sessions.py`). `"continues": "<play>"`: the checker clears `user://`, plays
+the named play as a first session (`play_<name>-first`, one screenshot, no queries) that quits as above, then this
+play with `keep_saves` (4 sessions at most, the earliest on the cleared folder). A first session is clean when it
+ran its time out or the game quit by its own action (ended `shutdown`, exit 0, no crash); one that isn't fails the
+check, and on the reference it is the task's error, as is a reference whose first session left no file in
+`user://` (`logs`, `shader_cache` and `vulkan` are the engine's). `"first_on_start": true`: the sessions played on
+the start, the files they left put in place of every other side's `user://`. `"saves"`: at the play's launch,
+`"unreadable"` overwrites each save file with a line that is no save; `"unwritable"` makes `user://` and its save
+files read-only for the play (on Windows a deny entry for everyone's writes on each folder and the files'
+read-only attribute; the engine's folders stay writable), put back after it. A play with given saves or a stage
+holds `"keep_saves": true` in its spec.
+
 A frame has two passes, each raising the probe's `stamp`: before the game's scripts (the autoload, process priority
 -2^30: a held player and the pinned objects put back, the inputs) and after them (its child `Late`, priority 2^30:
 a held player and the pinned objects put back again, the samples, the screenshots, the end). Physics ticks of a
@@ -912,16 +925,20 @@ the probe tests' plays:
 
 ```
 python tools\task_check\desk.py <godot console exe> --path <copy> --log-file <copy>\Logs\TaskProbe\play.log
-    --fixed-fps 30 --disable-vsync --audio-driver Dummy [<scene>] -- -taskProbe <copy>\Logs\TaskProbe\play_spec.json
-    <play args...>
+    --fixed-fps 30 --disable-vsync --audio-driver Dummy [<scene>] [-- <play args...>]
 ```
+
+The spec's path is in the environment variable `PLAY_SPEC_FILE`, which the probe reads and clears in its `_init`,
+before any other script runs, so nothing on the game's command line or in its environment says it is played for a
+check. A game whose start's own files name `-taskProbe` (an older template's drop-ins read it; `seeds.names_flag`)
+is given `-- -taskProbe <copy>\Logs\TaskProbe\play_spec.json <play args...>` as before, so it plays as it did.
 
 It runs with the checker's own Python and the machine's pinned Godot (`ggfroot.godot_exe(console=True)`), through
 `godot-heavy.ps1 -Label "task-check play <commit[:12]>" -Gpu` when the machine has the limiter (a GPU slot), with a
 timeout of its seconds and 300 s (or `--timeout`) plus the play's waits, counted from when the job starts. The engine's own flags come before
 `--`: `--fixed-fps 30` (the clock's step, section 4), `--disable-vsync` (no wait for the screen), `--audio-driver
 Dummy` (no play is heard; the mix is still measured), `<scene>` (the play's scene, when it has one). What follows
-`--` is the game's: the probe's `-taskProbe <spec>` (any case), then the task's play arguments. The checker never
+`--` is the game's: the task's play arguments (after the probe's `-taskProbe <spec>` for an older game). The checker never
 passes `--rendering-method` or a window size: a game is drawn with the renderer its project names, at its project's
 own size. `desk.py` starts the game on a Windows desktop of its own (`WinSta0\TaskProbe`, made when it isn't there),
 in a job object that kills it and everything it started when `desk.py` goes, and exits with the game's exit code: 0
@@ -980,8 +997,8 @@ A crash in a play: the game's log matches `godot.FATAL`. A script error the game
 GDScript, no editor plugin, no `class_name` of its own (a game's names stay the game's): each script reaches the
 others by `preload`. The checker copies the folder into the copy as it is (section 5); it holds no `.uid` and no
 `.import` files, which the engine makes in the copy. A game's export presets leave `addons/task_probe/*` out. The
-autoload does nothing unless the game's user arguments have `-taskProbe`: its `_init` returns at once and its `_ready`
-stops its processing.
+autoload does nothing unless `PLAY_SPEC_FILE` names a spec or the game's user arguments have `-taskProbe`: its
+`_init` returns at once and its `_ready` stops its processing.
 
 | File | What it holds |
 |---|---|

@@ -102,9 +102,10 @@ Two flags work with or without `-autoplay`, for every tool of the factory that r
 | `-size <W>x<H>` | the exact frame size of the run (section 2) |
 | `-shots <n> -shotDir <dir> -seconds <s>` | n PNG frames of the game, `01.png` .. in `<dir>`, evenly spaced over s seconds (at `s * k / (n + 1)`), then the game quits with exit code 0. Under `-autoplay` the seconds count from go and the run ends as a run does. Defaults: 10 seconds, `user://shots` |
 
-In a task check's play (a game started with `-taskProbe`, [task-probes.md](task-probes.md)) a task's `play_args` may
-hold `-autoplay`: the bot then plays while the probe watches. The probe owns the window and the frame rate there, so
-the drop-in leaves both alone, and `-goTimeout` defaults to 0.
+In a task check's play ([task-probes.md](task-probes.md)) a task's `play_args` may hold `-autoplay`: the bot then
+plays while the probe watches. The probe owns the window and the frame rate there, so the drop-in leaves both alone,
+and `-goTimeout` defaults to 0. The drop-in knows such a play by the engine's own command line: `--fixed-fps` without
+`--write-movie` (the checker paces the play; a recording's movie paces its own). It reads no flag of the checker's.
 
 ## 2. Frame, time and input (enforced by the drop-in)
 

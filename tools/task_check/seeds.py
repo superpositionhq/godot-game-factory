@@ -53,6 +53,18 @@ def resolve(repo, commit):
     return _git(repo, "rev-parse", "--verify", f"{commit}^{{commit}}").decode().strip()
 
 
+OLD_FLAG = "-taskProbe"  # the probe's flag on an older game's command line (its own drop-ins read it)
+
+
+def names_flag(repo, commit):
+    """Whether the game's start (`commit` of `repo`) names OLD_FLAG in any of its files (git grep, any case; the
+    probe's own folder left out): such a game's own drop-ins read it, so its plays keep it on the command line, as
+    every play had it before. True when git can't say."""
+    found = subprocess.run(["git", "-C", str(repo), "grep", "-q", "-I", "-i", "-F", "-e", OLD_FLAG, commit, "--", ".",
+                            f":(exclude){PROBE}"], capture_output=True, check=False)
+    return found.returncode != 1
+
+
 def lfs_store(repo):
     """Where a repository keeps its Git LFS objects: its lfs.storage, else .git/lfs/objects (lfs/objects when bare)."""
     repo = Path(repo)

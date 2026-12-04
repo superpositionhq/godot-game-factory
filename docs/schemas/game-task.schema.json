@@ -4040,7 +4040,7 @@
     },
     "TaskPlay": {
       "additionalProperties": false,
-      "description": "A task-defined scripted play: `inputs` (keys, axes, widget clicks, cursor moves, teleports, waits, touches, the stages of a contact)\nsent at their times during `seconds`; its own `scene` instead of the task's play_scene (null: the project's\nmain scene) and `args` on its command line instead of the task's play_args (a flag, -name, then its values,\nbut never the grader's own: the engine flags in docs/task-probes.md section 1.1, -taskProbe*), each only when\nthe play has the key; and samples every `every` seconds (default 0.5).\n`after`: the task plays (probe or judge plays of the task) that run and end on the same side before it starts,\nfor a play that reads what another writes (a save); one that failed still counts as run. It starts on the saved data\nthose plays and the plays they name left, and on nothing else's; every other play starts clean.\n`fresh`: the play starts with the game's save state cleared, which every play without `after` already does; it says\nso, and is never given with `after`.",
+      "description": "A task-defined scripted play: `inputs` (keys, axes, widget clicks, cursor moves, teleports, waits, touches, the stages of a contact)\nsent at their times during `seconds`; its own `scene` instead of the task's play_scene (null: the project's\nmain scene) and `args` on its command line instead of the task's play_args (a flag, -name, then its values,\nbut never the grader's own: the engine flags in docs/task-probes.md section 1.1, -taskProbe*), each only when\nthe play has the key; and samples every `every` seconds (default 0.5).\n`after`: the task plays (probe or judge plays of the task) that run and end on the same side before it starts,\nfor a play that reads what another writes (a save); one that failed still counts as run. It starts on the saved data\nthose plays and the plays they name left, and on nothing else's; every other play starts clean.\n`fresh`: the play starts with the game's save state cleared, which every play without `after` already does; it says\nso, and is never given with `after`.\n`continues`: the task play whose session it continues, for a play that reads what the game kept across a\nquit and a relaunch (a best score, saved settings, a checkpoint): on each side the game's save state is cleared,\nthat play is played as a first session and quits as a closed window quits, and this play is launched after it as\na new process on the same copy; a first session that didn't end cleanly fails the check. Never with `after` or\n`fresh`. `first_on_start`: the sessions it continues are played on the game as the task began (the start), and\nthe save state they left is what this play starts from on every side; only with `continues`. `saves`: the game's\nsave files (`user://`) as the play finds them at its launch, after whatever its `continues`, `after` or `fresh`\nleft: \"unreadable\", each overwritten with bytes that are no save; \"unwritable\", made read-only for the play, so\nevery save the game tries fails.",
       "properties": {
         "after": {
           "anyOf": [
@@ -4069,6 +4069,19 @@
           "title": "Args",
           "type": "array"
         },
+        "continues": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]{1,32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Continues"
+        },
         "every": {
           "anyOf": [
             {
@@ -4082,6 +4095,19 @@
           ],
           "default": null,
           "title": "Every"
+        },
+        "first_on_start": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First On Start"
         },
         "fresh": {
           "anyOf": [
@@ -4157,6 +4183,22 @@
           "pattern": "^[a-z0-9_]{1,32}$",
           "title": "Name",
           "type": "string"
+        },
+        "saves": {
+          "anyOf": [
+            {
+              "enum": [
+                "unreadable",
+                "unwritable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Saves"
         },
         "scene": {
           "anyOf": [

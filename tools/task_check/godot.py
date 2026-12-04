@@ -9,8 +9,8 @@ Godot, its console exe (machine/lib/ggfroot.py `godot_exe`).
   every script of the project (the import alone parses only the scripts the editor opens). It passed when both exit 0
   and neither log has a script that doesn't parse. One that fails with no word about the game (the engine stopped) is tried once
   more: see build;
-- play: python desk.py <godot> --path <copy> --log-file <copy>/Logs/TaskProbe/play.log [scene] -- -taskProbe <spec>
-  <play args>, in one of the limiter's GPU slots: one spec file (godot-probe-play/1) says everything about the play
+- play: python desk.py <godot> --path <copy> --log-file <copy>/Logs/TaskProbe/play.log [scene] [-- <args>], the spec
+  in PLAY_SPEC_FILE (and `-- -taskProbe <spec> <args>` for a game whose start names that flag), in one of the limiter's GPU slots: one spec file (godot-probe-play/1) says everything about the play
   (the frame's size, seconds, screenshots, sampling, the clock's frames a second, scene, sound, player, inputs,
   queries). A desktop game is played at 960x540, a mobile game (its copy has a Platform.json) at the phone's size, by how
   it is held (MOBILE_SIZE), its spec saying `touch` too. desk.py starts the game on a Windows
@@ -34,7 +34,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import package, probes, seeds
+from . import package, probes, seeds, sessions
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "machine" / "lib"))
@@ -50,6 +50,7 @@ LOGS = "Logs/TaskProbe"  # in the copy: specs, logs and the play's folder (Logs/
 DESK = HERE / "desk.py"  # runs the game on its own desktop
 SPEC_FORMAT = "godot-probe-play/1"
 SPEC = "play_spec.json"  # in LOGS: the last play's spec
+SPEC_ENV = "PLAY_SPEC_FILE"  # the spec's path, for the probe: it clears it once read, so the game never sees it
 # the line the probe prints into the game's log when a play's time is up, before it tells the game it is closing
 PLAY_END = "TaskProbe: the play's time is up; what follows is the game closing"
 # The play's clock is frames at a fixed FPS per second, run as fast as the machine renders: only the command line can
@@ -128,6 +129,13 @@ class Played:
     log: str
     files: dict = field(default_factory=dict)  # what the play wrote (probe.json, screenshots) by name
     waited: float = 0.0  # of `seconds`, waiting for a machine slot
+    saved: list | None = None  # a first session's: the save folder's files after it; None: not asked
+    staged: list | None = None  # a staged play's: the save files its stage acted on; None: no stage
+    saves: dict | None = None  # the save state it left ({path: bytes}), when asked (take_saves)
+    # set by the checker (check.Side): a continuing play's first session ({play, clean, text, saved[, carried]}), and
+    # its `saves` stage
+    session: dict | None = None
+    stage: str | None = None
 
 
 def cut(text, limit=OUTPUT_CHARS):
@@ -180,14 +188,15 @@ def _job_started(pid, name):
     return any(names.get(c, "").strip().lower() == name.lower() for c in children.get(pid, []))
 
 
-def run(argv, cwd, timeout, wrapper=None, clock=time.monotonic):
+def run(argv, cwd, timeout, wrapper=None, clock=time.monotonic, env=None):
     """Run `argv` in `cwd`; its output, cut. Killed with its children after `timeout` seconds, or at once when the wait
     is interrupted; `wrapper`: `argv` is godot-heavy.ps1's and `wrapper` the file name of its job's executable, so
     `timeout` counts from when its job starts, only the job is killed, and the wrapper gets WRAPPER_GRACE seconds to
-    release its slot."""
+    release its slot. `env`: set for it on top of this process's environment."""
     started = clock()
     proc = subprocess.Popen(argv, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+                            stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+                            env={**os.environ, **env} if env else None)
     chunks = []
     reader = threading.Thread(target=lambda: chunks.append(proc.stdout.read()), daemon=True)
     reader.start()
@@ -278,19 +287,21 @@ class Machine:
         heavy = Path(ggfroot.root()) / "tools" / "godot-heavy.ps1"
         return cls(editor=editor, heavy=None if direct or not heavy.is_file() else heavy)
 
-    def job(self, label, argv, cwd, timeout, gpu=False):
+    def job(self, label, argv, cwd, timeout, gpu=False, env=None):
         """`argv` as one Godot job: through godot-heavy.ps1 when the machine has it (in a GPU slot too when `gpu`),
         else directly. The limiter is the machine's own installed script, started the way the skills start the
         machine's scripts (-ExecutionPolicy Bypass): a plain `powershell` started from another shell runs no script
         on a default Windows. A limiter PowerShell still refuses to load (a policy the organisation set) raises
-        LimiterRefused: that is the machine's fault, never a game that doesn't build."""
+        LimiterRefused: that is the machine's fault, never a game that doesn't build. `env`: set for the job (the
+        limiter's PowerShell passes it on)."""
+        given = {"env": env} if env else {}
         if self.heavy is None:
-            return run([str(a) for a in argv], cwd, timeout)
+            return run([str(a) for a in argv], cwd, timeout, **given)
         command = (f"& {_ps_quote(self.heavy)} -Label {_ps_quote(label)}{' -Gpu' if gpu else ''} -- "
                    + " ".join(_ps_quote(a) for a in argv)
                    + "; if ($null -eq $LASTEXITCODE) { exit 1 }; exit $LASTEXITCODE")
         found = run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-                    cwd, timeout, wrapper=Path(str(argv[0])).name)
+                    cwd, timeout, wrapper=Path(str(argv[0])).name, **given)
         if found.exit_code and ("cannot be loaded" in found.output or "not digitally signed" in found.output):
             raise LimiterRefused("PowerShell refused to run godot-heavy.ps1 (an execution policy set for this machine): "
                                  "pass --direct to run without the machine's job slots. " + found.output.strip()[:300])
@@ -448,14 +459,20 @@ class Project:
                         playable=self.player is not None)
 
     def play(self, seconds, shots, timeout, scene=None, inputs=None, queries=None, args=(), every=None, player=None,
-             keep_saves=False, packaged=False):
+             keep_saves=False, packaged=False, flag=True, session=False, take_saves=False, saves=None, stage=None):
         """The game run from source for `seconds` of game time through the probe: on its own desktop, a frame of
         960x540 (a mobile game: the phone's size), a fixed 30 fps, `shots` screenshots, `inputs` sent at their times,
         `queries` (probes.query_file) sampled every `every` s, `scene` opened (None: the project's main scene),
         `player` (an object select, or None: the probe finds the player) as the player, `args` after the spec on the
         command line; a Played. The play starts from clean saved data (seeds.forget_saves), unless `keep_saves`: then
         what the play before it on this copy saved is there (a task play run after others, check.Side). `packaged`: the
-        player `package` exported is played instead of the copy from source."""
+        player `package` exported is played instead of the copy from source. The spec's path is in SPEC_ENV, which the
+        probe clears once read; `flag`: on the command line too (`-- -taskProbe <spec>`), for a game whose start names
+        that flag (seeds.names_flag), as every play had it before. A play's sessions (docs/task-probes.md 1.1,
+        sessions.py): `session`, the save folder's files listed after it (Played.saved); `take_saves`, the save state it
+        leaves kept (Played.saves); `saves`, the save state ({path: bytes}) it starts from, in place of the copy's own;
+        `stage`, what is done to the save files at its launch ("unreadable", "unwritable"). A play with saves or a stage
+        starts on what was put there (its spec keeps it)."""
         if packaged and self.player is None:
             raise ValueError("no packaged player: package the copy first")
         logs = self.logs()
@@ -470,18 +487,31 @@ class Project:
                 "sound": probes.hears(queries),
                 "player": player, "inputs": probes.probe_inputs(inputs),
                 "queries": queries or {"format": probes.QUERIES_FORMAT, "every": every, "queries": []}}
-        if keep_saves:  # the probe empties user:// when the game starts, unless the spec says this
+        kept = keep_saves or saves is not None or stage is not None
+        if kept:  # the probe empties user:// when the game starts, unless the spec says this
             spec["keep_saves"] = True
         if mobile:  # a phone's play: <Keyboard>/escape is its back button (a desktop game's spec has no such key)
             spec["touch"] = True
         asked = _fresh(logs / SPEC)  # beside the play's folder, so it isn't one of the files the play wrote
         asked.write_text(json.dumps(spec, indent=2), encoding="utf-8")
-        if not keep_saves:
+        folder = sessions.user_dir(self.folder)
+        if saves is not None:
+            sessions.put(folder, saves)
+        elif not keep_saves:
             seeds.forget_saves(self.folder)
+        staged = sessions.stage(folder, stage) if stage else None
         head = [self.player] if packaged else [self.machine.editor, "--path", self.folder]
-        argv = [sys.executable, DESK, *head, "--log-file", log_path, *PLAY_FLAGS, *([scene] if scene else []), "--",
-                "-taskProbe", asked, *args]
-        found = self.machine.job(f"task-check play {self.label}", argv, self.folder, timeout, gpu=True)
+        user = [*(["-taskProbe", asked] if flag else []), *args]
+        argv = [sys.executable, DESK, *head, "--log-file", log_path, *PLAY_FLAGS, *([scene] if scene else []),
+                *(["--", *user] if user else [])]
+        try:
+            found = self.machine.job(f"task-check play {self.label}", argv, self.folder, timeout, gpu=True,
+                                     env={SPEC_ENV: str(asked)})
+        finally:
+            if stage == "unwritable":
+                sessions.unlock(folder)
+        saved = sessions.listed(folder) if session else None
+        kept_saves = sessions.take(folder) if take_saves else None
         files = {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()} if out.is_dir() else {}
         probe = None
         if "probe.json" in files:
@@ -498,7 +528,8 @@ class Project:
             raise NoDesktop(f"the game couldn't be started on a desktop of its own ({said.group(0).strip()}): the "
                             "machine's fault, no evidence about the game")
         return Played(found.exit_code, found.timed_out, found.output, found.seconds,
-                      probe if isinstance(probe, dict) else None, log, files, found.waited)
+                      probe if isinstance(probe, dict) else None, log, files, found.waited, saved=saved, staged=staged,
+                      saves=kept_saves)
 
     def read(self, relative):
         path = self.folder / relative
