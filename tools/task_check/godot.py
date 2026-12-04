@@ -251,6 +251,11 @@ class BuildStopped(MachineError):
     """A build with no word about the game: stopped twice with no script error, or stopped at its time limit."""
 
 
+class ProbeUnreadable(MachineError):
+    """A play wrote a probe file this check couldn't read (not UTF-8 JSON): the run's error, never a play with no
+    probe, whatever the file's size."""
+
+
 class NoDesktop(MachineError):
     """desk.py couldn't start the game on a desktop of its own: the game never ran."""
 
@@ -487,8 +492,9 @@ class Project:
         if "probe.json" in files:
             try:
                 probe = json.loads(files["probe.json"].decode("utf-8-sig"))
-            except ValueError:
-                probe = None
+            except (ValueError, RecursionError, MemoryError) as exc:
+                raise ProbeUnreadable(f"the play's probe file ({len(files['probe.json'])} bytes) could not be read: "
+                                      f"{str(exc)[:200]}") from exc
         log = _read_text(log_path)
         shutil.rmtree(out, ignore_errors=True)
         # desk.py's own failure (no window station to make a desktop on, say), in its own words: the game's output
