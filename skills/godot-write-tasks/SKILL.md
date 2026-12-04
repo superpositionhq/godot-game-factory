@@ -155,15 +155,21 @@ than 10 qualifying threads, ship fewer tasks.
 game, so what only shows in play is where it falls short. Prefer threads that settled these, and give each one its own
 probe in a play that reaches the moment:
 
-- **Feedback that must show in play**: a HUD readout, a marker, a sound or an effect when the event happens (a play
-  that triggers the event, then `ui`, `audio`, `components`);
-- **A look change**: colours, materials, dressing, HUD art (a `looks_as_asked` rubric item beside what a probe can
-  read of it: `screen` relative to the start, a node's own properties, the `ui`);
-- **Menu, pause and back flows**: Escape or the back button closes what it opened and returns where it came from (a
-  task play with the keys or touches, then `ui`);
+- **A mechanism judged in play**: a body, a load, a rope, a vehicle, water, a door with weight behaving right under
+  gentle and under hard input, coming to rest after the last push and never passing through what it rests on, over
+  several plays (docs/task-strength.md, sections 2 and 3);
+- **Scene composition judged in play**: a layout whose every goal is reachable, bounds that hold, structure that
+  stands, the player framed in tight and in open places, light where it is asked (a teleport to each spot, then the
+  outcome);
+- **What shows only once the game runs**: a supply that runs out, a countdown, a pursuer that gives up, a warning tied
+  to an approach, a range limit (a play that runs to the moment);
+- **The feature in a second place**: every other level, mode, round or screen the feature must hold in, a check each;
 - **A tuned outcome judged in play**: seen or not seen at a distance, holds or breaks under load, passable, winnable
   (a teleport to the spot, then the outcome);
-- **Many small requirements in one span**: one probe each, so a single dropped item shows.
+- **Many small requirements in one span**: one probe each, so a single dropped item shows;
+- **Feedback when the event happens**: a marker, a sound or an effect (`drawn`, `audio`, `lit`). A HUD readout is one
+  item that agrees with the game's state; a gameplay outcome is read from the world, never from the HUD's text about
+  it (docs/task-strength.md, "Widget text carries at most a quarter").
 
 Threads an agent solves in minutes: one system's logic, a feature whose outcome the code alone shows, a brief that
 points at the system. Hiding the list of problems (a brief that reports the symptoms a player meets, not a
@@ -302,6 +308,40 @@ checks of one mechanism. Every task meets all five:
 
 The validator cannot read these from a task's file, so they are judged in the session (section 6), as the person
 reviews each task.
+
+**Check strength and the task mix (owner, 2026-12-03).** Every task written from 2026-12-03 follows
+[docs/task-strength.md](../../docs/task-strength.md), which this skill does not repeat; each rule there has a worked
+example in this engine's probes:
+
+1. **Its lead.** The task carries one `lead:<kind>` tag (`physics`, `scene`, `ai`, `animation`, `procgen`, `save`,
+   `perf`, `audio`, `rules`, `hud`). Of every 5 tasks of a game, at most 1 is led by the HUD, menus or text, at least
+   2 by physics or a mechanism, at least 1 by scene composition (layout, placement, structure, camera framing, light,
+   level geometry that plays). In a casual-puzzle, board-card-strategy or narrative-adventure game (a `genre:` tag on
+   each task), tasks led by `rules`, `ai` or `procgen` count toward the 2. In a task not led by the HUD, checks that
+   read UI text or UI rectangles carry at most a quarter of the positive weight, in every genre.
+2. **A gameplay feature is checked through the game's state and what happens in the world, never through the words
+   on the HUD.** Fuel running out is the fuel at 0 and the engine stopped, not a "FUEL EMPTY" label; a car knocked out
+   is the car outside the ring, not a banner. A HUD text check passes a build that prints the right words over the
+   wrong state: it is the main reason the tasks measured so far were easy.
+3. **Coupled two-sided checks**: for each feature, a gentle play that must never do X and a hard play that must
+   always do X, the same measure on both.
+4. **Exercise minimums**: a required `*_exercised` probe on every task play that holds an outcome, proving the
+   behaviour happened enough to be judged.
+5. **Invariants over the whole play**: "never" and "always" as `min` or `max` over every sample at 0.1 s, on several
+   plays (other routes, other spots), never one reading at the end.
+6. **Shortcut counter-checks**: for each shortcut the task invites (presence only, less passes, nothing passes, one
+   value, sign not effect, always yes), its counter-check, as a rubric penalty item or a required weight-0 check where
+   the start passes it; and the hidden house-rule penalty for a controls manual left on screen.
+7. **Mechanisms the engine does not give**, checked through physical results (stillness after the last disturbance,
+   nothing rising above where it fell from, nothing inside a band it must not enter, things resting where they are
+   supported), never through which component a build used.
+8. **Fairness in the same rule**: name a second, different correct solution in the task's hidden notes
+   (`second_solution` in its `task.write` row of `tasks-workflow.jsonl`) and hold every check to it; checks read
+   results; hidden pass lines stay hidden; nothing asserts a name, order, format or timing the instruction does not
+   give.
+
+The validator holds every task with a lead tag to these (section 6); a task without one, every task written before
+2026-12-03, is not touched: never add a lead tag to a shipped or returned task.
 
 ## 2. Picking the commits
 
@@ -1059,6 +1099,13 @@ When tasks are returned for a fix:
   `feature`, and a game with no task tagged `large-feature`. A game made before that date, fixed for a project that
   only warns on these, is validated with `--task-bar warn`: the same findings print as warnings. Never thin a task to
   pass: these are floors, and the aim is work a strong model cannot finish in one run.
+- **Check strength and the task mix (owner, 2026-12-03)**: on every task with a `lead:` tag the validator rejects a
+  task without the buyer's rubric or without a penalty item that names a probe, checks of UI text or UI rectangles
+  over 25% of the positive weight outside `lead:hud`, no two-sided pair, a task play with an outcome probe and no
+  `*_exercised` probe on it, fewer than 2 whole-play invariant probes on 2 task plays, and a task with no
+  `second_solution` note; on a game whose every task has a lead tag, the mix rule with its genre exception (docs/task-strength.md, sections 1 and 7).
+  `--strength-bar warn` makes these warnings, and a game started before 2026-12-04 06:00 UTC (its workflow.jsonl's
+  first row) gets them as warnings by default. A task without a lead tag is never held to them.
 - `limits`: 400 turns, 480 min, 150 USD, 1800 s tool timeout unless the task needs more; a long thread needs room.
 - `tools/validate-game.py` fails a game with fewer than 5 tasks or fewer than 4 `hard` ones, and a task that is
   `easy`, has no `seed.reference`, has fewer than 3 required probes of weight above 0 outside `still_works` (a
@@ -1135,6 +1182,7 @@ task's solution.
 
 | rule | why |
 |---|---|
+| Every task written from 2026-12-03 carries one `lead:` tag and follows docs/task-strength.md: the mix (at most 1 HUD task in 5, at least 2 physics, at least 1 scene), UI text at most a quarter of the weight outside `lead:hud`, a two-sided pair, exercise minimums, whole-play invariants, shortcut penalties, a named second solution | HUD-text checks of gameplay and shortcut passes made tasks easy; every harder check carries its fairness counterweight |
 | Every task is a long thread of multiple edits from the game's real history, never a single fix or a single commit | a task an agent finishes in minutes measures nothing |
 | A game ships at least 5 tasks, at least 4 of them `hard`, the others `medium`, none `easy`; every task carries the `long-thread` tag | the bar is what a strong agent can't solve easily, and the floor is checked per game |
 | At least 3 required outcome probes per task, outside `still_works`, each of weight above 0 and none a `seen` probe | each issue of the thread is graded on its own, so partial work earns partial credit |
@@ -1260,6 +1308,11 @@ task's solution.
 
 ## 9. Examples
 
+This example shows the format of a whole task. It carries no `lead:` tag, as tasks written before 2026-12-03 do,
+and its HUD checks carry under a quarter of its weight. For which task to write and how strong its checks must be,
+the model is docs/task-strength.md, section 8: a physics-led task's two-sided pair, exercise minimums, whole-play
+invariants, penalty items and rubric. A task written today carries both.
+
 One whole task that follows every rule of this skill. Its game and its commits are made up, so it has never run in the
 task check: copy its shape, never its names or thresholds. `tools/tests/test_validate_game.py` holds it to the
 validator's task rules.
@@ -1299,10 +1352,10 @@ validator's task rules.
       {"name": "looks_as_asked", "kind": "judge", "required": true, "weight": 2, "needs": ["boots_clean"], "before": true, "reference": true, "question": "Does the chase camera show the boat and the course the way the request asks, with the HUD where it was?", "rubric": [{"key": "asked_course_ahead_seen", "required": true, "criterion": "While the boat is driven, the course ahead can be seen past the boat."}, {"key": "asked_boat_in_clear_view", "required": true, "criterion": "The boat stays in clear view through the turn at the second buoy, beside the quay."}, {"key": "keep_speed_readout_in_place", "required": true, "criterion": "The speed readout is on screen where it is in the BEFORE pictures."}, {"key": "keep_race_timer_in_place", "required": true, "criterion": "The race timer is on screen where it is in the BEFORE pictures."}], "plays": [{"name": "straight_run", "seconds": 12, "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}, {"name": "quay_turn", "seconds": 12, "inputs": [{"t": 1, "teleport_to": {"name": "Buoy2"}, "distance": 8}, {"t": 2, "key": "<Keyboard>/w", "press": true}, {"t": 4, "key": "<Keyboard>/d", "press": true}, {"t": 8, "key": "<Keyboard>/d", "press": false}, {"t": 11, "key": "<Keyboard>/w", "press": false}]}]}
     ]},
     {"name": "fixed_lap_count", "checks": [
-      {"name": "lap_count_shows_lap_two", "kind": "probe", "weight": 3, "needs": ["boots_clean"], "describe": "In scenario 3, after the boat crosses the finish line, the lap count at the top of the screen reads LAP 2/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [11, 14], "agg": "max"}, "expect": {"op": ">=", "value": 1}},
-      {"name": "lap_count_leaves_lap_one", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "In scenario 3, after the boat crosses the finish line, the lap count no longer reads LAP 1/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*1\\s*/\\s*3", "of": "any", "window": [11, 14], "agg": "max"}, "expect": {"op": "<", "value": 1}},
-      {"name": "lap_count_reads_lap_two_at_the_end", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "In scenario 3, at the end of the play, the lap count still reads LAP 2/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [13, 14], "agg": "min"}, "expect": {"op": ">=", "value": 1}},
-      {"name": "lap_count_stays_on_lap_two", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "In scenario 3, while the boat drives on past the finish line, the lap count keeps reading LAP 2/3.", "play": {"name": "cross_finish_and_drive_on", "seconds": 20, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 18, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [12, 20], "agg": "min"}, "expect": {"op": ">=", "value": 1}},
+      {"name": "lap_count_shows_lap_two", "kind": "probe", "weight": 2, "needs": ["boots_clean"], "describe": "In scenario 3, after the boat crosses the finish line, the lap count at the top of the screen reads LAP 2/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [11, 14], "agg": "max"}, "expect": {"op": ">=", "value": 1}},
+      {"name": "lap_count_leaves_lap_one", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "In scenario 3, after the boat crosses the finish line, the lap count no longer reads LAP 1/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*1\\s*/\\s*3", "of": "any", "window": [11, 14], "agg": "max"}, "expect": {"op": "<", "value": 1}},
+      {"name": "lap_count_reads_lap_two_at_the_end", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "In scenario 3, at the end of the play, the lap count still reads LAP 2/3.", "play": {"name": "cross_finish", "seconds": 14, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 10, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [13, 14], "agg": "min"}, "expect": {"op": ">=", "value": 1}},
+      {"name": "lap_count_stays_on_lap_two", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "In scenario 3, while the boat drives on past the finish line, the lap count keeps reading LAP 2/3.", "play": {"name": "cross_finish_and_drive_on", "seconds": 20, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 18, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*2\\s*/\\s*3", "of": "any", "window": [12, 20], "agg": "min"}, "expect": {"op": ">=", "value": 1}},
       {"name": "lap_count_never_reads_lap_three_early", "kind": "probe", "weight": 1, "needs": ["boots_clean"], "describe": "In scenario 3, driving on past the finish line, the lap count does not jump to LAP 3/3.", "play": {"name": "cross_finish_and_drive_on", "seconds": 20, "args": ["-scenario", "3"], "inputs": [{"t": 1, "key": "<Keyboard>/w", "press": true}, {"t": 18, "key": "<Keyboard>/w", "press": false}]}, "measure": {"probe": "ui", "select": {"kind": "text", "rect": [0, 0, 1, 0.15]}, "field": "text", "match": "LAP\\s*3\\s*/\\s*3", "of": "any", "window": [12, 20], "agg": "max"}, "expect": {"op": "<", "value": 1}}
     ]},
     {"name": "still_works", "checks": [
