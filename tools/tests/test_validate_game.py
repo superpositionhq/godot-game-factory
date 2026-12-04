@@ -1240,7 +1240,7 @@ class Units(unittest.TestCase):
         for bad in ({'t': 2, 'widget': 'Confirm', 'click': True, 'optional': False},
                     {'t': 2, 'widget': 'Confirm', 'click': True, 'optional': 'yes'},
                     {'t': 2, 'key': '<Keyboard>/w', 'press': True, 'optional': True},
-                    {'t': 2, 'tap': {'widget': 'Confirm'}, 'optional': True}):
+                    {'t': 2, 'tap': [0.5, 0.5], 'optional': True}):
             self.assertNotEqual(schema_errs(bad), [], bad)
 
     @staticmethod
@@ -1268,7 +1268,7 @@ class Units(unittest.TestCase):
         for bad in ({'t': 2, 'widget': 'Locked', 'click': True, 'disabled': False},
                     {'t': 2, 'widget': 'Locked', 'click': True, 'disabled': 'yes'},
                     {'t': 2, 'key': '<Keyboard>/w', 'press': True, 'disabled': True},
-                    {'t': 2, 'tap': {'widget': 'Locked'}, 'disabled': True}):
+                    {'t': 2, 'tap': [0.5, 0.5], 'disabled': True}):
             self.assertNotEqual(self._input_errs(bad), [], bad)
 
     def test_a_fresh_play(self):
@@ -1771,7 +1771,7 @@ def probe_check(measure, play='look', expect=None):
 
 class Schema(unittest.TestCase):
     S = vg.SCHEMAS['game-task']
-    KINDS = ('player', 'camera', 'objects', 'components', 'pieces', 'widgets', 'ui', 'screen', 'spawns', 'log', 'audio',
+    KINDS = ('player', 'camera', 'objects', 'components', 'pieces', 'widgets', 'ui', 'screen', 'frames', 'spawns', 'log', 'audio',
              'ground', 'drawn', 'render', 'world',
              'frame', 'sight', 'clearance', 'overlap', 'spacing', 'coverage', 'silhouette')   # the probe kinds that read a field (and `seen`, below)
     MEASURE = {kind: ref.split('/')[-1]
@@ -1805,12 +1805,13 @@ class Schema(unittest.TestCase):
                   'ui': 'count', 'screen': 'luminance', 'spawns': 'spawned', 'log': 'count', 'audio': 'count',
                   'drawn': 'drawn', 'render': 'draw_calls', 'world': 'time_scale', 'ground': 'height', 'pieces': 'count'}
         fields.update({'frame': 'on_screen', 'sight': 'clear', 'clearance': 'distance', 'overlap': 'pairs',
-                       'spacing': 'nn_spread', 'coverage': 'min', 'silhouette': 'inside'})
+                       'spacing': 'nn_spread', 'coverage': 'min', 'silhouette': 'inside', 'frames': 'changed_max'})
         extra.update({kind: {'select': {'tag': 'piece'}} for kind in
                       ('frame', 'overlap', 'spacing', 'silhouette')})
         extra.update({'sight': {'from': {'xyz': [0, 0, 0]}, 'to': {'tag': 'piece'}},
                       'clearance': {'select': {'tag': 'piece'}, 'to': {'tag': 'road'}},
-                      'coverage': {'box': [0, 0, 10, 10], 'height': 1}})
+                      'coverage': {'box': [0, 0, 10, 10], 'height': 1},
+                      'frames': {'rect': [0, 0, 1, 1], 'from': 0}})
         for probe in self.KINDS:
             measure = dict({'probe': probe, 'field': fields[probe]}, **extra.get(probe, {}))
             self.assertEqual(self.ok(probe_check(measure, 'look', {'op': '>=', 'value': 1}), 'Probe'), [], probe)

@@ -1800,7 +1800,7 @@ check is not run; a run on an invalid task is void.
 - **A budget is read where the game is heaviest.** A `render` reading is of the frames a play drew: teleport to the
   view the budget is about and read `max` over a window there, in a play of its own.
 
-## Consecutive frames
+### 2.30 `frames`: consecutive rendered frames
 
 A `frames` measure reads the drawn frame on each rendered frame from `from` seconds until it has
 `count` frames (default 120). The `rect` covers a normalized viewport region [left, top, right, bottom].
