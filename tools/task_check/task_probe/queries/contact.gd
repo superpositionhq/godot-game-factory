@@ -7,7 +7,7 @@ extends "../query.gd"
 ## between their centres (null with b static); tunnel, 1 when the path of a shape's centre from where it was at the last
 ## frame it touched no b shape (the frame before, or before a touch of at most TOUCHED frames) to where it is crosses a b
 ## shape, touching none now: it passed through b between frames (a turn never reads as one); step, how far it moved since the frame before. Its shapes are its collision shapes as the game made them,
-## read even when disabled; a body with none is read by its drawn bounds.
+## read even when disabled; a body with none is read by each drawn part's own box, turned with it.
 
 const MAX_BODIES := 16  # checks.CONTACT_BODIES
 const MAX_TARGETS := 16  # the b bodies of a select read at once, at most
@@ -96,7 +96,7 @@ func frame(_dt: float) -> void:
 
 func _shapes(n: Node3D) -> Array:
 	## [[Shape3D, its global transform]] of a body's collision shapes, disabled ones too (its own, else those of the
-	## collision objects under it); none: its drawn bounds as one box
+	## collision objects under it); none: each drawn part's bounds as a box turned with it
 	var found: Array = []
 	var bodies: Array = [n] if n is CollisionObject3D else n.find_children("*", "CollisionObject3D", true, false)
 	for body: CollisionObject3D in bodies.slice(0, 8):
@@ -108,17 +108,18 @@ func _shapes(n: Node3D) -> Array:
 					found.append([shape, at])
 	if not found.is_empty():
 		return found
-	var bounds: Variant = null
-	var drawn: Array = [n] if n is VisualInstance3D else []
-	drawn.append_array(n.find_children("*", "VisualInstance3D", true, false))
-	for v: VisualInstance3D in drawn:
-		var box := v.global_transform * v.get_aabb()
-		bounds = box if bounds == null else (bounds as AABB).merge(box)
-	if bounds == null or (bounds as AABB).size == Vector3.ZERO:
-		return found
-	var shape := BoxShape3D.new()
-	shape.size = (bounds as AABB).size
-	return [[shape, Transform3D(Basis.IDENTITY, (bounds as AABB).get_center())]]
+	# none: each drawn part by its own box, turned with it (a body the game makes solid by its own code)
+	var drawn: Array = [n] if n is GeometryInstance3D else []
+	drawn.append_array(n.find_children("*", "GeometryInstance3D", true, false))
+	for v: GeometryInstance3D in drawn:
+		var local := v.get_aabb()
+		if found.size() >= 8 or not v.is_visible_in_tree() or local.size == Vector3.ZERO:
+			continue
+		var xf := v.global_transform
+		var shape := BoxShape3D.new()
+		shape.size = local.size * xf.basis.get_scale().abs()
+		found.append([shape, Transform3D(xf.basis.orthonormalized(), xf * local.get_center())])
+	return found
 
 
 func _size(shapes: Array) -> float:
