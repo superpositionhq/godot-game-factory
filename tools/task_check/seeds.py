@@ -20,6 +20,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import source
+
 LFS_POINTER = re.compile(rb"^version https://git-lfs\.github\.com/spec/v1\noid sha256:([0-9a-f]{64})\nsize (\d+)\n")
 POINTER_MAX = 300  # bytes: a Git LFS pointer is smaller (about 130)
 PROBE = "addons/task_probe"
@@ -179,6 +181,7 @@ def add_probe(project):
     [autoload], and the copy's own user data folder (saves_company) in [application]. Raises WrongEngine when the
     project isn't a Godot 4.7 project: a task starts from a commit that runs on 4.7 as committed."""
     project = Path(project)
+    source.remember(project)  # what a source_absent check reads of the copy: its files before the probe's
     engine = engine_of(project)
     if ENGINE not in engine:
         raise WrongEngine(f"{PROJECT_FILE} names Godot {next((e for e in engine if e[:1].isdigit()), '?')} in "
