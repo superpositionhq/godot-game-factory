@@ -1228,8 +1228,7 @@ class Units(unittest.TestCase):
         self.assertNotEqual(errs(1200, [{'t': 1, 'wait': 200}, {'t': 2, 'wait': 101}]), [], 'waits over 300 s in all')
 
     def test_an_optional_click(self):
-        """A widget click may say `"optional": true` (a control a game shows only in some states), and nothing else:
-        not false, not on another input."""
+        """A widget click or tap may say `"optional": true` for a control shown only in some states."""
         def schema_errs(*inputs):
             c = {'name': 'p', 'kind': 'probe', 'describe': 'x', 'measure': {'probe': 'player', 'field': 'x'},
                  'expect': {'op': '>=', 'value': 1}, 'play': {'name': 'menu', 'seconds': 10, 'inputs': list(inputs)}}
@@ -1237,10 +1236,11 @@ class Units(unittest.TestCase):
             return list(vg.check_schema(t, vg.SCHEMAS['game-task']))
         self.assertEqual(schema_errs({'t': 2, 'widget': 'Confirm', 'click': True, 'optional': True},
                                      {'t': 3, 'widget': 'Begin', 'click': True}), [])
+        self.assertEqual(schema_errs({'t': 2, 'tap': {'widget': 'Confirm'}, 'optional': True}), [])
         for bad in ({'t': 2, 'widget': 'Confirm', 'click': True, 'optional': False},
                     {'t': 2, 'widget': 'Confirm', 'click': True, 'optional': 'yes'},
                     {'t': 2, 'key': '<Keyboard>/w', 'press': True, 'optional': True},
-                    {'t': 2, 'tap': [0.5, 0.5], 'optional': True}):
+                    {'t': 2, 'tap': [0.5, 0.5], 'optional': False}):
             self.assertNotEqual(schema_errs(bad), [], bad)
 
     @staticmethod
@@ -1262,13 +1262,13 @@ class Units(unittest.TestCase):
             self.assertNotEqual(self._input_errs({'t': 2, 'tap': {'widget': text}}), [], text)
 
     def test_a_disabled_click(self):
-        """A widget click may say `"disabled": true` (a button the game disables by design), and nothing else: not
-        false, not on another input."""
+        """A widget click or tap may say `"disabled": true` for a button disabled by design."""
         self.assertEqual(self._input_errs({'t': 2, 'widget': 'Locked Door', 'click': True, 'disabled': True}), [])
+        self.assertEqual(self._input_errs({'t': 2, 'tap': {'widget': 'Locked'}, 'disabled': True}), [])
         for bad in ({'t': 2, 'widget': 'Locked', 'click': True, 'disabled': False},
                     {'t': 2, 'widget': 'Locked', 'click': True, 'disabled': 'yes'},
                     {'t': 2, 'key': '<Keyboard>/w', 'press': True, 'disabled': True},
-                    {'t': 2, 'tap': [0.5, 0.5], 'disabled': True}):
+                    {'t': 2, 'tap': [0.5, 0.5], 'disabled': False}):
             self.assertNotEqual(self._input_errs(bad), [], bad)
 
     def test_a_fresh_play(self):
