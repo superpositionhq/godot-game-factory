@@ -153,6 +153,8 @@ def noop_score(task, start, judged=None):
     Lab scores a no-op, the passed checks that carry weight, and the `judge` checks that carry weight whose start
     score isn't known. `judged`: {judge name: whether the start passes it as the writer scored it, or None when it
     isn't scored}; a code_judge earns a no-op nothing (it has no change to review)."""
+    if task.get("progress_gate") and not task.get("rubric"):
+        return 0.0, [], []  # this side is the unchanged start
     skipped = {c["name"] for c in start["checks"] if str(c["detail"]).startswith("skipped: task play ")}  # gate rule
     weights = {c["name"]: c["weight"] for _, c in tasks.checks(task) if c["name"] not in skipped}
     kinds = {c["name"]: c["kind"] for _, c in tasks.checks(task) if c["name"] not in skipped}
@@ -199,10 +201,13 @@ def verdict(task, reference, start, judged=None):
     detail}]}). `reference` None: a start-only check. `judged`: the writer's scores of the start on its `judge` checks
     (noop_score)."""
     why, notes = [], []
-    if task.get("rubric") and start is not None:  # the progress gate (the Lab's game grader 1.45.0)
-        shown = task_rubric.start_shows_no_progress(task["rubric"], start["checks"])
+    if (task.get("rubric") or task.get("progress_gate")) and start is not None:
+        shown = task_rubric.start_shows_no_progress(task.get("rubric") or [], start["checks"])
         passed = {c["name"] for c in start["checks"] if c["passed"]}
-        if shown and passed.issuperset(shown):  # (Lab game grader 1.47.0)
+        if shown and passed.issuperset(shown) and not task.get("rubric"):
+            why.append(f"progress gate: the start already passes {', '.join(shown)}; use an outcome check that the "
+                       "start fails, or move regression checks to still_works")
+        elif shown and passed.issuperset(shown):  # (Lab game grader 1.47.0)
             why.append(f"progress gate: the start passes {', '.join(shown)}, so an untouched start would score: move "
                        "each to still_works (required) or make it a penalty item's")
         elif shown is not None:
