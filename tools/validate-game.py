@@ -1113,7 +1113,7 @@ def check_history(rep, area, v, m):
 
 
 TASK_NAME = re.compile(r'^[a-z0-9][a-z0-9-]{1,62}\Z')
-GRADER_KEYS = ('milestones', 'rubric')  # the grader's half of a task, with seed.reference
+GRADER_KEYS = ('milestones', 'rubric', 'progress_gate')  # the grader's half of a task, with seed.reference
 
 
 RES = 'res://'   # a project path as Godot names it: a scene, a script, a resource
