@@ -464,7 +464,7 @@ class Project:
                         playable=self.player is not None)
 
     def play(self, seconds, shots, timeout, scene=None, inputs=None, queries=None, args=(), every=None, player=None,
-             keep_saves=False, packaged=False, flag=True, session=False, take_saves=False, saves=None, stage=None):
+             keep_saves=False, packaged=False, flag=True, session=False, take_saves=False, saves=None, stage=None, ends=None):
         """The game run from source for `seconds` of game time through the probe: on its own desktop, a frame of
         960x540 (a mobile game: the phone's size), a fixed 30 fps, `shots` screenshots, `inputs` sent at their times,
         `queries` (probes.query_file) sampled every `every` s, `scene` opened (None: the project's main scene),
@@ -495,6 +495,8 @@ class Project:
         kept = keep_saves or saves is not None or stage is not None
         if kept:  # the probe empties user:// when the game starts, unless the spec says this
             spec["keep_saves"] = True
+        if ends == "killed":
+            spec["ends"] = ends
         if mobile:  # a phone's play: <Keyboard>/escape is its back button (a desktop game's spec has no such key)
             spec["touch"] = True
         asked = _fresh(logs / SPEC)  # beside the play's folder, so it isn't one of the files the play wrote

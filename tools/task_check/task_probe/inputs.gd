@@ -233,7 +233,7 @@ static func _keep(n: Node, spot: Vector3) -> void:
 		_still(n)
 
 
-func finish() -> void:
+func finish(release: bool = true) -> void:
 	## the play is over: no finger and no button stays down. A click or a tap still to be sent once more after its scroll
 	## is a miss (UNPRESSED), and so is a click on its text not yet pressed (TEXT_UNPRESSED) and every shot still
 	## waiting for its event (NEVER).
@@ -244,17 +244,18 @@ func finish() -> void:
 	if not _text_click.is_empty():
 		if _text_click["up"] < 0.0:
 			_miss(_text_click["row"], "click", Find.text(_text_click["row"], "widget"), TEXT_UNPRESSED)
-		else:
+		elif release:
 			_button(MOUSE_BUTTON_LEFT, false)
 		_text_click = {}
 	for awaited in _awaited:
 		_never(awaited)
 	_awaited.clear()
-	for touch in _touching:
-		if touch["down"]:
-			_touch_event(touch["finger"], touch["last"], false)
-	_touching.clear()
-	_flush()
+	if release:
+		for touch in _touching:
+			if touch["down"]:
+				_touch_event(touch["finger"], touch["last"], false)
+		_touching.clear()
+		_flush()
 
 
 func _flush() -> void:

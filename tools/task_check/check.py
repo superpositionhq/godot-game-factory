@@ -109,6 +109,8 @@ def session_unclean(played):
     found = getattr(played, "session", None)
     if not found or found["clean"]:
         return None
+    if found.get("ends") == "killed":
+        return f"its first session (play {found['play']}) did not reach the scheduled kill ({found['text']})"
     return f"its first session (play {found['play']}) did not end cleanly ({found['text']}), so the game never quit " \
            "as a player's game does and nothing it should have saved can be trusted"
 
@@ -346,10 +348,14 @@ class Side:
                      + f"({seconds} s" + (f", {waits:g} s waiting" if waits else "") + ")")
             scene, args = tasks.place(self.task, play)
             before, self.saves = self.saves, []  # a play that raises leaves no saves known
+            ends = play.get("ends") if play else None
             found = self.project.play(seconds, shots, play_timeout(seconds, self.timeout) + math.ceil(waits),
+                                      **({"ends": ends} if ends else {}),
                                       scene=scene, inputs=inputs, queries=queries, args=args, every=every,
                                       player=self.player, keep_saves=keeps, **({"flag": False} if not self.flag else {}),
                                       **({"packaged": True} if packaged else {}), **host)
+            if ends:
+                found.ends = ends
             self.saves = before + [name] if keeps else [name]
             waited = getattr(found, "waited", 0.0)
             ended = found.probe.get("ended") if isinstance(found.probe, dict) else None
@@ -529,11 +535,11 @@ class Side:
                 clean = sessions.clean(ended) and not fatal(ended.log)
                 said = {"play": first["name"], "clean": clean,
                         "text": "" if clean else "the game crashed" if fatal(ended.log) else sessions.ended_text(ended),
-                        "saved": ended.saved}
+                        "saved": ended.saved,
+                        **({"ends": first["ends"]} if first.get("ends") and not clean else {})}
                 unclean = unclean or (None if clean else said)
                 if last:
-                    session = said if unclean is None else {**said, "clean": False, "play": unclean["play"],
-                                                            "text": unclean["text"]}
+                    session = said if unclean is None else {**unclean, "saved": said["saved"]}
                     if play.get("first_on_start"):  # the start's own: the save state its sessions left
                         self.start_saved[play["name"]] = (ended.saves or {}, session)
         found = self._run(play, keeps=bool(play.get("after") or play.get("continues")), saves=carried,
@@ -632,6 +638,8 @@ class Side:
             value = task_rounds.median(v for _, v, _ in found)
             return value, None if value is not None else next((w for _, _, w in found if w), "no round measured")
         p = self.probe_play(check["play"])
+        if getattr(p, "ends", None) == "killed" and (not sessions.killed_at_end(p) or fatal(p.log)):
+            return None, "the play did not reach the scheduled kill"
         return probes.measured(measure, p.probe, godot.during(p.log))
 
 
@@ -863,7 +871,9 @@ class Grade:
             return None
         played = ref.cached(check["play"])
         found = played.probe if played is not None else None
-        if not isinstance(found, dict) or found.get("ended") != "time":
+        finished = sessions.killed_at_end(played) if getattr(played, "ends", None) == "killed" else (
+            isinstance(found, dict) and found.get("ended") == "time")
+        if not finished:
             return None
         why = reads_nothing(measure, found)
         zero = zero_when_none(measure)
@@ -895,6 +905,12 @@ class Grade:
                 return (f"in the reference's play {play['name']}, {theirs}: the task's own fix carries nothing over to "
                         "the next session"), None
             return None, f"the play's {unclean.removeprefix('its ')}"
+        if play.get("ends") == "killed" and (not sessions.killed_at_end(mine) or fatal(mine.log)):
+            ref = self.reference
+            theirs = ref.cached(play) if ref is not None and ref.built() else None
+            if theirs is not None and (not sessions.killed_at_end(theirs) or fatal(theirs.log)):
+                return f"the reference's play {play['name']} did not reach the scheduled kill", None
+            return None, "the play did not reach the scheduled kill"
         rows = missed(mine.probe, play)
         if not rows:
             return None

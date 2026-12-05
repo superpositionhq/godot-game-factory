@@ -37,6 +37,7 @@ var _kept := ""  # why the saved data was kept
 var _out := ""
 var _scene := ""
 var _seconds := 20.0
+var _kill_at_end := false
 var _every := 0.5
 var _shots := 4
 var _sound := false
@@ -155,6 +156,7 @@ func _begin() -> void:
 	if _kept != "":
 		note(_kept)
 	_seconds = clampf(Find.num(_spec, "seconds", 20.0), 1.0, 1200.0)  # a task play up to the schema's 1200 s
+	_kill_at_end = Find.text(_spec, "ends") == "killed"
 	_every = clampf(Find.num(_spec, "every", 0.5), 0.1, 1.0)
 	_shots = clampi(roundi(Find.num(_spec, "shots", 4.0)), 0, 64)
 	fps = clampi(roundi(Find.num(_spec, "fps", 30.0)), 10, 240)
@@ -534,6 +536,10 @@ func late() -> void:
 	if _shots > 0 and _shots_taken < _shots and t >= _seconds * (_shots_taken + 0.5) / _shots:
 		_pending_shots.append("shot_%02d.png" % _shots_taken)
 		_shots_taken += 1
+	if _kill_at_end and t >= _seconds - 1e-9:
+		_finish("killed", false)
+		OS.kill(OS.get_process_id())
+		return
 	if t >= _seconds + 0.5:
 		# a sample that reads the frame drawn after it waits for that frame (a few frames at most)
 		if (_pending_frames.size() > 0 or _pending_shots.size() > 0) and _frames_waited < 5:
@@ -620,7 +626,7 @@ func _exit_tree() -> void:
 func _finish(reason: String, quit: bool = true) -> void:
 	_done = true
 	if _inputs != null:
-		_inputs.finish()
+		_inputs.finish(reason != "killed")
 	if (_pending_shots.size() > 0 or _pending_frames.size() > 0) and not _no_frame_said:
 		_no_frame_said = true
 		error("the play's last frames weren't drawn%s: %d screenshot(s) and %d sample(s) are without their frame" % [
