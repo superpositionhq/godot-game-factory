@@ -157,6 +157,10 @@ thing instead of removing it still pass? If not, move the probe to what the play
     left no file in `user://` (its `logs`, `shader_cache` and `vulkan` folders are the engine's and never count). Never
     with `after` or `fresh`; the play it names runs after no play; no play names a continuing play in its own
     `after`. A game that saves only on a menu action needs that action in the first session's inputs.
+  - `ends` (optional): set `"ends": "killed"` on the play that makes progress you want to recover.
+    The probe records the play and forcibly ends the process at `seconds`, so shutdown callbacks and automatic
+    saves on exit never run. A later play names it in `continues` and can load only what was written during play.
+    Take any required screenshots or rendered samples before the cutoff.
   - `first_on_start` (optional, `true` only, with `continues`): the sessions it continues are played on the game as
     the task began (the start), and the files they left in `user://` are what this play starts from on every side:
     an ask about loading saves an older version of the game wrote. Never when the start doesn't build.

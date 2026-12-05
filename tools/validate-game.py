@@ -1128,7 +1128,7 @@ DENIED_PLAY_ARGS = {'headless', 'path', 'log-file', 'fixed-fps', 'disable-vsync'
                     'size', 'resolution', 'rendering-method', 'rendering-driver', 'write-movie'}
 DENIED_PLAY_PREFIXES = ('taskprobe',)
 # a task play's `scene` and `args` take the task's place only when present, so they have no default here
-TASK_PLAY_DEFAULTS = {'inputs': [], 'every': None, 'after': None, 'fresh': None}
+TASK_PLAY_DEFAULTS = {'inputs': [], 'every': None, 'after': None, 'fresh': None, 'ends': None}
 
 
 def denied_play_args(args):
